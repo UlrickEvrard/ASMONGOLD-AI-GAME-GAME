@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://gameplay/shooting/weapon_spec.gd" id="1"]
+[ext_resource type="PackedScene" path="res://gameplay/shooting/revolver.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Revolver"
+view_scene = ExtResource("2")
+rounds_per_minute = 230.76923
+capacity = 6
+reload_seconds = 1.25
+damage = 40.0
+recoil_degrees = 1.2
