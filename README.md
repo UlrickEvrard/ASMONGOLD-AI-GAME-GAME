@@ -19,7 +19,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | W | Z | Accelerate |
 | S | S | Brake, then reverse |
 | A / D | Q / D | Steer |
-| Space | Space | Hold while steering to pivot and slide with minimal speed loss. Use S to slow down. |
+| Space | Space | Steer and slide with minimal braking for 2 s. Keep holding to ramp up braking over the next 1.5 s. Use S for immediate braking. |
 | H | H | Hold the horn |
 | R | R | Reset to the start |
 | Esc | Esc | Return to the menu |

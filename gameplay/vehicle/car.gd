@@ -28,6 +28,9 @@ const DAMPER := 3500.0
 @export_range(0.1, 2, 0.01) var drift_entry_seconds := 0.64
 @export_range(0.1, 2, 0.01) var grip_recovery_seconds := 0.55
 @export_range(0, 2, 0.05) var handbrake_deceleration := 0.15
+@export_range(0, 5, 0.1) var brake_delay := 2.0
+@export_range(0.1, 4, 0.1) var brake_ramp := 1.5
+@export_range(0, 15, 0.5) var sustained_braking := 7.0
 @export_range(0, 15, 0.5) var extra_steering_degrees := 12.0
 @export_range(0.1, 10, 0.1) var angle_curve := 1.5
 @export_range(0.5, 5, 0.1) var angle_ramp_seconds := 2.6
@@ -43,6 +46,7 @@ var _power_slide := 0.0
 var _angle_hold := 0.0
 var _previous_slip := 0.0
 var _rear_grip := 1.0
+var _held_seconds := 0.0
 var _slide_blend := 0.0
 var drift := 0.0
 var steering_angle := 0.0
@@ -84,6 +88,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
         _power_slide = 0.0
         _angle_hold = 0.0
         _previous_slip = 0.0
+        _held_seconds = 0.0
         _slide_blend = 0.0
         _reset = false
         return
@@ -99,7 +104,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
     _slide_blend = move_toward(_slide_blend, float(_slide), dt / 0.12)
     _update_steering(dt, axes, state.linear_velocity, turn_amount)
     var thrust := _longitudinal_acceleration(speed)
-    var squeeze := handbrake_deceleration * _slide_blend
+    _held_seconds = _held_seconds + dt if _slide else 0.0
+    var pressure := smoothstep(brake_delay, brake_delay + brake_ramp, _held_seconds)
+    var squeeze := lerpf(handbrake_deceleration, sustained_braking, pressure) * _slide_blend
     _power_slide = 0.0
     # Feed power back in only at low speed with throttle, handbrake and steering.
     # The tire forces sustain the circle without forcing a turn radius or heading.
@@ -180,7 +187,7 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     var travel := state.linear_velocity.slide(normal)
     var grip := lerpf(1.0, corner_grip_multiplier, drift)
     if not front:
-        grip *= 1.0 + 0.22 * (1.0 - drift) * smoothstep(1.0, 5.0, absf(travel.dot(axes.x)))
+        grip *= 1.0 + 0.22 * absf(_steering) * (1.0 - drift) * smoothstep(1.0, 5.0, absf(travel.dot(axes.x)))
         grip *= _rear_grip * (1.0 - donut_grip_loss * _power_slide)
     var side := clampf(-velocity.dot(right) * 1.6, -lateral_grip, lateral_grip) * grip
     # Ground forces below the centre of mass generate pitch and roll.
@@ -208,7 +215,7 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     var lateral_accel := lateral_force * assist
     var correction := 0.5 * assist * assist * state.step / maxf(1.0, travel.length())
     state.apply_force((lateral_accel - direction * correction) * load / 9.8, pivot)
-    # Help the chassis align with its path when the player releases the steering.
+    # Dissipate spin without steering back toward the incoming path.
     if speed > 0 and not _slide:
-        var align := (1.0 - absf(_steering)) * smoothstep(0.02, 0.2, absf(slip))
-        state.apply_torque(normal * (-slip * 4.0 - state.angular_velocity.dot(normal)) * align * load)
+        var damping := (1.0 - absf(_steering)) * smoothstep(0.01, 0.12, absf(slip))
+        state.apply_torque(-normal * state.angular_velocity.dot(normal) * damping * load * 3.5)
