@@ -1,0 +1,47 @@
+extends SceneTree
+
+const CAR := preload("res://gameplay/vehicle/car.tscn")
+
+
+func _initialize() -> void:
+    run.call_deferred()
+
+
+func run() -> void:
+    var floor_body := StaticBody3D.new()
+    var collider := CollisionShape3D.new()
+    collider.shape = WorldBoundaryShape3D.new()
+    floor_body.add_child(collider)
+    root.add_child(floor_body)
+    var cars := []
+    for i in 3:
+        var car := CAR.instantiate()
+        car.position = Vector3(i * 300, 1, 0)
+        root.add_child(car)
+        cars.append(car)
+    for i in 50:
+        await physics_frame
+    for i in 3:
+        cars[i].linear_velocity = Vector3(0, 0, -40)
+        cars[i].set_controls(0, 0 if i == 2 else 1, i != 0, false)
+    # Compare actual travel direction, not just body yaw, after two seconds.
+    for tick in 121:
+        await physics_frame
+    var normal := course(cars[0])
+    var assisted := course(cars[1])
+    print("Course in degrees: ", normal, " / ", assisted)
+    for car in cars:
+        print("Speed: ", car.speed_kmh(), " km/h, steering: ", rad_to_deg(car.steering_angle))
+    var tighter: bool = assisted > normal * 1.1 and cars[1].steering_angle > cars[0].steering_angle
+    var momentum: bool = cars[1].speed_kmh() > 130 and cars[1].global_basis.y.y > 0.95
+    var braking: bool = cars[2].speed_kmh() < 90 and absf(course(cars[2])) < 1
+    if not (tighter and momentum and braking):
+        push_error("Handbrake cornering or straight-line braking regression")
+        quit(1)
+        return
+    print("PASS handbrake steering, momentum and straight-line braking")
+    quit()
+
+
+func course(car: RigidBody3D) -> float:
+    return rad_to_deg(atan2(car.linear_velocity.x, -car.linear_velocity.z))

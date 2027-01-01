@@ -19,7 +19,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | W | Z | Accelerate |
 | S | S | Brake, then reverse |
 | A / D | Q / D | Steer |
-| Space | Space | Hold to slide, release to regain grip |
+| Space | Space | Steer to tighten a turn, hold straight to brake |
 | H | H | Hold the horn |
 | R | R | Reset to the start |
 | Esc | Esc | Return to the menu |
@@ -41,6 +41,7 @@ godot --headless --import
 godot --headless --quit-after 5
 godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
+godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,
