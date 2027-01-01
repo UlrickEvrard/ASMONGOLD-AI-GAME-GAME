@@ -16,29 +16,25 @@ const DAMPER := 3500.0
 @export_range(1, 20, 0.1) var braking := 12.0
 @export_range(0.1, 1, 0.01) var pedal_ramp_seconds := 0.32
 @export_group("Steering")
-@export_range(5, 45, 1) var steering_degrees := 41.0
-@export_range(1, 12, 0.5) var fast_steering_degrees := 8.5
+@export_range(5, 45, 1) var steering_degrees := 44.0
+@export_range(1, 30, 0.5) var fast_steering_degrees := 14.0
 @export_range(1, 15, 0.1) var steering_response := 10.0
-@export_range(0, 15, 0.1) var corner_assist := 6.0
+@export_range(0, 20, 0.1) var corner_assist := 9.0
+@export_range(0, 30, 0.5) var fast_corner_assist := 17.0
+@export_range(0, 20, 0.5) var drift_assist := 11.0
 @export_group("Grip and drift")
 @export_range(0.3, 2, 0.01) var lateral_grip := 1.22
 @export_range(0.05, 1, 0.01) var drift_rear_grip := 0.25
 @export_range(0.1, 2, 0.01) var drift_entry_seconds := 0.64
 @export_range(0.1, 2, 0.01) var grip_recovery_seconds := 0.55
-@export_range(0, 10, 0.1) var handbrake_deceleration := 9.0
-@export_range(0, 15, 0.1) var corner_deceleration := 9.2
-@export_range(0, 15, 0.5) var extra_steering_degrees := 8.0
+@export_range(0, 2, 0.05) var handbrake_deceleration := 0.15
+@export_range(0, 15, 0.5) var extra_steering_degrees := 12.0
 @export_range(0.1, 10, 0.1) var angle_curve := 1.5
 @export_range(0.5, 5, 0.1) var angle_ramp_seconds := 2.6
 @export_range(0, 1, 0.01) var slip_damping_seconds := 0.86
 @export_range(1, 2, 0.05) var corner_grip_multiplier := 1.32
 
-@export_range(1, 5, 0.1) var full_brake_seconds := 3.2
-@export_range(0, 10, 0.1) var extra_braking := 7.0
-@export_range(0.1, 15, 0.1) var pressure_curve := 3.0
-
 @export_group("Power slides")
-@export_range(0, 0.6, 0.01) var corner_brake_relief := 0.32
 @export_range(0, 0.5, 0.01) var donut_grip_loss := 0.32
 
 # Per-corner ray lengths for visual suspension, in CONTACTS order.
@@ -47,8 +43,7 @@ var _power_slide := 0.0
 var _angle_hold := 0.0
 var _previous_slip := 0.0
 var _rear_grip := 1.0
-var _hold := 0.0
-var _pressure := 0.0
+var _slide_blend := 0.0
 var drift := 0.0
 var steering_angle := 0.0
 var _pedal := 0.0
@@ -89,8 +84,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
         _power_slide = 0.0
         _angle_hold = 0.0
         _previous_slip = 0.0
-        _hold = 0.0
-        _pressure = 0.0
+        _slide_blend = 0.0
         _reset = false
         return
 
@@ -102,16 +96,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
     _pedal = move_toward(_pedal, _drive, dt / pedal_ramp_seconds)
     _steering = move_toward(_steering, _turn, dt * steering_response)
     var turn_amount := smoothstep(0.0, 0.85, absf(_steering))
-    # Use one continuous pressure curve, including when reapplying during release.
-    var ramp := full_brake_seconds if _slide else grip_recovery_seconds
-    _hold = move_toward(_hold, float(_slide), dt / ramp)
-    _pressure = log(1.0 + pressure_curve * _hold) / log(1.0 + pressure_curve)
+    _slide_blend = move_toward(_slide_blend, float(_slide), dt / 0.12)
     _update_steering(dt, axes, state.linear_velocity, turn_amount)
     var thrust := _longitudinal_acceleration(speed)
-    # Brake along actual travel even when the chassis is sliding sideways.
-    var peak := lerpf(handbrake_deceleration + extra_braking, corner_deceleration, turn_amount)
-    var slide_relief := corner_brake_relief * turn_amount * (1.0 - smoothstep(0.35, 0.9, _hold))
-    var squeeze := peak * _pressure * (1.0 - slide_relief)
+    var squeeze := handbrake_deceleration * _slide_blend
     _power_slide = 0.0
     # Feed power back in only at low speed with throttle, handbrake and steering.
     # The tire forces sustain the circle without forcing a turn radius or heading.
@@ -129,6 +117,8 @@ func _update_steering(dt: float, axes: Basis, velocity: Vector3, turn_amount: fl
     drift = move_toward(drift, float(_slide) * turn_amount, dt / duration)
     var fast := smoothstep(0.0, 30.0, velocity.length())
     var lock := lerpf(steering_degrees, fast_steering_degrees, fast)
+    # Reserve some steering travel for the powered donut at low speed.
+    lock -= minf(lock, 7.0) * (1.0 - smoothstep(7.0, 14.0, velocity.length())) * drift
     var angle_time := angle_ramp_seconds if _slide and turn_amount > 0 else grip_recovery_seconds
     _angle_hold = move_toward(_angle_hold, float(_slide) * turn_amount, dt / angle_time)
     var angle_gain := log(1.0 + angle_curve * _angle_hold) / log(1.0 + angle_curve)
@@ -143,7 +133,7 @@ func _update_steering(dt: float, axes: Basis, velocity: Vector3, turn_amount: fl
     var slip_rate := (slip - _previous_slip) / dt
     _previous_slip = slip
     var predicted := slip + slip_damping_seconds * slip_rate
-    var support := smoothstep(0.0, 0.29 + 0.65 * angle_gain, predicted)
+    var support := smoothstep(0.0, 0.42 + 0.52 * angle_gain, predicted)
     # Let the rear break away early while the front builds grip progressively.
     var rear_blend := drift * (2.0 - drift)
     _rear_grip = lerpf(1.0, lerpf(drift_rear_grip, 1.25, support), rear_blend)
@@ -159,7 +149,7 @@ func _longitudinal_acceleration(speed: float) -> float:
     elif _slide:
         drive = 0.0
     else:
-        drive *= 1.0 - _pressure
+        drive *= 1.0 - _slide_blend
     var resistance := 0.45
     return drive - clampf(speed * 4.0, -resistance, resistance)
 
@@ -196,15 +186,29 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     # Ground forces below the centre of mass generate pitch and roll.
     # Redirect lateral force across the path to conserve momentum during a slide.
     var direction := travel.normalized()
-    var lateral := right - direction * right.dot(direction) * minf(1.0, _pressure * 10.0)
+    var slip := direction.dot(axes.x)
+    var preserve := maxf(_slide_blend, smoothstep(0.04, 0.15, absf(slip)))
+    var lateral := right - direction * right.dot(direction) * preserve
     # Preserve cornering force at large slip angles, fading out near sideways travel.
     lateral = lateral.lerp(lateral / maxf(lateral.length(), 0.12), _power_slide)
     var tire := forward * thrust / 9.8 + lateral * side
     tire -= direction * minf(travel.length() * 4.0, squeeze) / 9.8
     state.apply_force((normal + tire.limit_length(1.7)) * load, offset)
-    # Load-scaled lateral assist tightens the path without lifting the inside wheels.
-    # Fade it during a sustained pivot so normal tire forces take over for donuts.
-    var assist := corner_assist * _steering * smoothstep(3.0, 11.0, absf(travel.dot(-axes.z)))
-    assist *= 1.0 - smoothstep(0.55, 0.8, _hold)
-    var lateral_force := direction.cross(normal) * signf(travel.dot(-axes.z))
-    state.apply_central_force(lateral_force * assist * load / 9.8)
+    # Scale the lateral assist with speed to keep steering responsive at highway speeds.
+    var speed := travel.dot(-axes.z)
+    var fast := smoothstep(10.0, 43.0, travel.length())
+    var assist := lerpf(corner_assist, fast_corner_assist, fast)
+    assist += drift_assist * drift * (0.8 + 0.65 * _angle_hold)
+    assist *= _steering * smoothstep(3.0, 10.0, absf(speed)) * (1.0 - _power_slide)
+    var lateral_force := direction.cross(normal) * signf(speed)
+    # Shift assistance toward the nose when the travel direction leads the chassis.
+    var lead := smoothstep(0.0, 0.18, slip * _steering) * (1.0 - smoothstep(12.0, 22.0, travel.length()))
+    var pivot := state.center_of_mass - axes.z * (lerpf(0.29, 0.1, drift) + 1.15 * lead) * drift
+    # Aim across the mid-step velocity to avoid adding energy in sustained turns.
+    var lateral_accel := lateral_force * assist
+    var correction := 0.5 * assist * assist * state.step / maxf(1.0, travel.length())
+    state.apply_force((lateral_accel - direction * correction) * load / 9.8, pivot)
+    # Help the chassis align with its path when the player releases the steering.
+    if speed > 0 and not _slide:
+        var align := (1.0 - absf(_steering)) * smoothstep(0.02, 0.2, absf(slip))
+        state.apply_torque(normal * (-slip * 4.0 - state.angular_velocity.dot(normal)) * align * load)

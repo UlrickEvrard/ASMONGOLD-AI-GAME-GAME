@@ -19,15 +19,15 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | W | Z | Accelerate |
 | S | S | Brake, then reverse |
 | A / D | Q / D | Steer |
-| Space | Space | Tap while steering to tighten a turn. Hold to brake harder and pivot, or stop straight without steering. |
+| Space | Space | Hold while steering to pivot and slide with minimal speed loss. Use S to slow down. |
 | H | H | Hold the horn |
 | R | R | Reset to the start |
 | Esc | Esc | Return to the menu |
 
 For donuts, hold throttle, full left or right steering and Space together.
-Start from rest or let the car slow into the circle. Release Space and
-steering while keeping the throttle down to drive out. For a single
-handbrake turn, leave the throttle off.
+Start from rest or brake with S to a slow roll before entering the circle. Release Space and
+steering while keeping the throttle down to drive out. For a rolling
+U-turn, release Space and steering just before reaching the desired heading.
 
 Open `gameplay/vehicle/car.tscn` and select **Car** to tune Drive, Steering,
 Grip and drift, and Power slides in the Inspector. Acceleration and braking use m/s².

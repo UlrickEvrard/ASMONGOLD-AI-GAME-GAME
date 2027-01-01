@@ -3,8 +3,8 @@ extends SceneTree
 const CAR := preload("res://gameplay/vehicle/car.tscn")
 const ENTRY_SPEEDS := [10.0, 20.0, 30.0, 40.0]
 # Minimum travel-direction change after one second at 36, 72, 108 and 144 km/h.
-const NORMAL := [65.0, 37.0, 26.0, 21.0]
-const SLIDE := [74.0, 41.0, 29.0, 23.0]
+const NORMAL := [80.0, 50.0, 40.0, 35.0]
+const SLIDE := [96.0, 70.0, 55.0, 46.0]
 
 
 func _initialize() -> void:
@@ -45,6 +45,10 @@ func run() -> void:
                 var minimum := SLIDE if i % 8 >= 4 else NORMAL
                 if course(car) < minimum[i % 4]:
                     push_error("Insufficient turn in case %d: %.1f degrees" % [i, course(car)])
+                    quit(1)
+                    return
+                if i % 8 >= 4 and course(car) < courses[i - 4] * 1.15:
+                    push_error("Slide did not tighten the turn in case %d" % i)
                     quit(1)
                     return
                 courses.append(course(car))
