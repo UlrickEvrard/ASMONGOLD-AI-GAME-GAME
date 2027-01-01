@@ -21,8 +21,26 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | A / D | Q / D | Steer |
 | Space | Space | Hold while steering to pivot and slide with minimal speed loss. Use S to slow down. |
 | H | H | Hold the horn |
-| R | R | Reset to the start |
+| F | F | Switch between chase and first-person passenger view |
+| Mouse | Mouse | Look around in passenger view |
+| Left click | Left click | Fire once |
+| Right click | Right click | Hold to zoom |
+| R | R | Reload in passenger view, reset the vehicle in chase view |
 | Esc | Esc | Return to the menu |
+
+### Shooting range
+
+Press **F** at spawn to face the nearest bullseye. You can still drive with
+the keyboard. The passenger camera hides the temporary shell until the
+cockpit is ready. Click to fire the six-shot test revolver. Reload with R
+or click again when empty. Spare ammunition is unlimited for testing.
+
+Six targets award 100 points for a bullseye and 50 for an outer hit.
+They return after two seconds and do not block cars. Shots use a 250 m
+camera ray that ignores the player's own car. Score and ammunition last
+until you leave Solo Test. The prototype is local only.
+
+### Driving
 
 For donuts, hold throttle, full left or right steering and Space together.
 Start from rest or brake with S to a slow roll before entering the circle. Release Space and
@@ -48,6 +66,7 @@ godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
+godot --headless --fixed-fps 60 --script res://tests/shooting_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,
