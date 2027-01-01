@@ -14,13 +14,19 @@ func run() -> void:
     floor_body.add_child(collider)
     root.add_child(floor_body)
     var cars := []
-    for i in 5:
+    for i in 6:
         var car := CAR.instantiate()
         car.position = Vector3(i * 300, 1, 0)
         root.add_child(car)
         cars.append(car)
     for i in 50:
         await physics_frame
+    # Begin a left bend before applying the handbrake on the sixth car.
+    cars[5].linear_velocity = Vector3(0, 0, -40)
+    cars[5].set_controls(0, -1, false, false)
+    for i in 45:
+        await physics_frame
+    cars[5].set_controls(0, -1, true, false)
     for i in 3:
         cars[i].linear_velocity = Vector3(0, 0, -40)
         cars[i].set_controls(0, 0 if i == 2 else 1, i != 0, false)
@@ -28,11 +34,26 @@ func run() -> void:
     cars[3].set_controls(0, -1, true, false)
     cars[4].linear_velocity = Vector3(0, 0, -40)
     cars[4].set_controls(1, 1, true, false)
+    var peak_yaw := [0.0, 0.0]
+    var last_slip := [0.0, 0.0]
     var samples := [144.0]
     var last_speed := 144.0
     # Compare actual travel direction, not just body yaw, after two seconds.
     for tick in 121:
         await physics_frame
+        # Test simultaneous right input and an already established left turn.
+        if tick >= 30:
+            for j in 2:
+                var car = cars[1 if j == 0 else 5]
+                var turn_sign := 1.0 if j == 0 else -1.0
+                var yaw_rate := -turn_sign * rad_to_deg(car.angular_velocity.y)
+                var slip := turn_sign * (-rad_to_deg(car.rotation.y) - course(car))
+                peak_yaw[j] = maxf(peak_yaw[j], yaw_rate)
+                if yaw_rate < peak_yaw[j] * 0.85 or slip < last_slip[j] - 0.05:
+                    push_error("Yaw surge or sideslip reversal during a held turn")
+                    quit(1)
+                    return
+                last_slip[j] = slip
         var speed: float = cars[4].speed_kmh()
         if speed > last_speed + 0.01 or absf(speed - cars[1].speed_kmh()) > 0.2:
             push_error("Throttle changed handbrake deceleration")
@@ -41,6 +62,7 @@ func run() -> void:
         last_speed = speed
         if tick > 0 and tick % 30 == 0:
             samples.append(speed)
+    print("PASS steady yaw and progressive slip in both directions: ", last_slip)
     print("Handbrake speed every 0.5 s: ", samples)
     for i in range(2, samples.size()):
         if samples[i - 1] - samples[i] <= samples[i - 2] - samples[i - 1]:
