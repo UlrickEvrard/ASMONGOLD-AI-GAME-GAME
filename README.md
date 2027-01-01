@@ -29,7 +29,7 @@ Start from rest or brake with S to a slow roll before entering the circle. Relea
 steering while keeping the throttle down to drive out. For a rolling
 U-turn, release Space and steering just before reaching the desired heading.
 
-Open `gameplay/vehicle/car.tscn` and select **Car** to tune Drive, Steering,
+Open `gameplay/vehicle/car.tscn` and select **Car** to tune Body roll, Drive, Steering,
 Grip and drift, and Power slides in the Inspector. Acceleration and braking use m/s².
 The speed setting is a target on level ground. Resistance reduces terminal
 speed slightly. The chassis uses four suspension rays and contact forces.
@@ -48,6 +48,7 @@ godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
+godot --headless --fixed-fps 60 --script res://tests/skid_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,

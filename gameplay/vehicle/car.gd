@@ -9,6 +9,10 @@ const REST_LENGTH := 0.79
 const SPRING := 35000.0
 const DAMPER := 3500.0
 
+@export_group("Body roll")
+@export_range(0, 1, 0.05) var roll_control := 0.45
+@export_range(0, 1, 0.05) var release_control := 0.95
+
 @export_group("Drive")
 @export_range(1, 15, 0.1) var acceleration := 7.5
 @export_range(30, 300, 1) var maximum_speed_kmh := 170.0
@@ -42,6 +46,10 @@ const DAMPER := 3500.0
 
 # Per-corner ray lengths for visual suspension, in CONTACTS order.
 var suspension_lengths := PackedFloat32Array([0.706, 0.706, 0.706, 0.706])
+# World-space contacts, updated once per physics step for rear tire effects.
+var rear_points := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var rear_normals := PackedVector3Array([Vector3.UP, Vector3.UP])
+var rear_slip := PackedFloat32Array([0.0, 0.0])
 var _power_slide := 0.0
 var _angle_hold := 0.0
 var _previous_slip := 0.0
@@ -77,6 +85,7 @@ func speed_kmh() -> float:
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+    rear_slip.fill(0.0)
     if _reset:
         state.transform = _spawn
         state.linear_velocity = Vector3.ZERO
@@ -187,6 +196,11 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     var travel := state.linear_velocity.slide(normal)
     var grip := lerpf(1.0, corner_grip_multiplier, drift)
     if not front:
+        var wheel := index - 2
+        rear_points[wheel] = hit.position
+        rear_normals[wheel] = normal
+        var sliding := absf(velocity.dot(right))
+        rear_slip[wheel] = smoothstep(1.3, 5.0, sliding) * smoothstep(0.0, 800.0, load)
         grip *= 1.0 + 0.22 * absf(_steering) * (1.0 - drift) * smoothstep(1.0, 5.0, absf(travel.dot(axes.x)))
         grip *= _rear_grip * (1.0 - donut_grip_loss * _power_slide)
     var side := clampf(-velocity.dot(right) * 1.6, -lateral_grip, lateral_grip) * grip
@@ -200,7 +214,12 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     lateral = lateral.lerp(lateral / maxf(lateral.length(), 0.12), _power_slide)
     var tire := forward * thrust / 9.8 + lateral * side
     tire -= direction * minf(travel.length() * 4.0, squeeze) / 9.8
-    state.apply_force((normal + tire.limit_length(1.7)) * load, offset)
+    var tire_force := tire.limit_length(1.7) * load
+    state.apply_force(normal * load + tire_force, offset)
+    # Counter only the tire-induced roll moment. Leave pitch, yaw and airborne motion free.
+    var moment := (offset - state.center_of_mass).cross(tire_force).dot(axes.z)
+    var control := lerpf(release_control, roll_control, absf(_steering))
+    state.apply_torque(-axes.z * moment * control)
     # Scale the lateral assist with speed to keep steering responsive at highway speeds.
     var speed := travel.dot(-axes.z)
     var fast := smoothstep(10.0, 43.0, travel.length())
