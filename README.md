@@ -35,7 +35,11 @@ the keyboard. The passenger camera hides the temporary shell until the
 cockpit is ready. Click to fire the six-shot test revolver. Reload with R
 or click again when empty. Spare ammunition is unlimited for testing.
 
-Six targets award 100 points for a bullseye and 50 for an outer hit.
+Two moving practice cars start ahead, one on each side. They copy your
+turns with a short delay, varying their angle and range (15 ± 1.5 m).
+They flash and award 50 points per hit. They cannot push or block your car.
+
+Six stationary targets award 100 points for a bullseye and 50 for an outer hit.
 They return after two seconds and do not block cars. Shots use a 250 m
 camera ray that ignores the player's own car. Score and ammunition last
 until you leave Solo Test. The prototype is local only.

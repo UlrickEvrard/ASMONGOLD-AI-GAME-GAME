@@ -2,6 +2,7 @@ extends Node3D
 
 const MENU_PATH := "res://ui/main_menu/main_menu.tscn"
 const Passenger := preload("res://gameplay/shooting/passenger.gd")
+const TargetCar := preload("res://gameplay/shooting/target_car.gd")
 @onready var passenger := Passenger.new()
 
 @onready var car := $Car
@@ -10,6 +11,10 @@ const Passenger := preload("res://gameplay/shooting/passenger.gd")
 func _ready() -> void:
     %BackToMenu.pressed.connect(_return_to_menu)
     _build_pad()
+    for side in [-1.0, 1.0]:
+        var target := TargetCar.new(car, side)
+        target.name = "LeftTargetCar" if side < 0 else "RightTargetCar"
+        add_child(target)
     add_child(passenger)
     passenger.setup(car, $Camera3D, $HUD)
 

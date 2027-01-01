@@ -1,6 +1,7 @@
 extends Camera3D
 
 const Target := preload("res://gameplay/shooting/target.gd")
+const TargetCar := preload("res://gameplay/shooting/target_car.gd")
 const Revolver := preload("res://gameplay/shooting/revolver.gd")
 const CAPACITY := 6
 const RELOAD_TIME := 1.25
@@ -147,7 +148,7 @@ func _fire() -> void:
     var result := get_world_3d().direct_space_state.intersect_ray(ray)
     if not result.is_empty():
         end = result.position
-        if result.collider is Target:
+        if result.collider is Target or result.collider is TargetCar:
             reward = result.collider.hit(end)
             score += reward
             hit_time = 0.22
