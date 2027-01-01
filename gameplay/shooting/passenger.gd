@@ -100,6 +100,11 @@ func set_drinking(enabled: bool) -> void:
         weapon.visible = active and not enabled
     if not enabled:
         if active:
+            # Match the forward-facing final pose even if the player was looking sideways.
+            yaw = 0.0
+            pitch = 0.0
+            recoil = 0.0
+            _follow_car()
             make_current()
         else:
             chase.make_current()

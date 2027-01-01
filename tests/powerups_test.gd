@@ -84,6 +84,9 @@ func drink_giga(side: int) -> void:
     var car = current_scene.car
     var previous := root.get_camera_3d()
     var ammo: int = gun.rounds
+    if gun.active:
+        gun.yaw = 0.7
+        gun.pitch = -0.2
     click(MOUSE_BUTTON_LEFT)
     var camera := root.get_camera_3d()
     var sequence = camera.get_parent()
@@ -111,8 +114,20 @@ func drink_giga(side: int) -> void:
                 "driver keeps accelerating and thrown can inherits vehicle speed")
     check(relative.dot(car.global_basis.x) * side > 3.0 and empty.angular_velocity.length() > 1,
             "can flies outward and spins")
-    for tick in 37:
+    for tick in 10:
         await physics_frame
+    check(-side * camera.rotation.y > 1.0, "look follows the throw")
+    for tick in 11:
+        await physics_frame
+    var angle: float = -side * camera.rotation.y
+    check(angle > 0.25 and angle < 0.85, "look eases back through an intermediate angle")
+    for tick in 11:
+        await physics_frame
+    check(camera.rotation.length() < 0.01, "look settles forward before camera handoff")
+    for tick in 5:
+        await physics_frame
+    if gun.active:
+        check(gun.global_basis.z.dot(car.global_basis.z) > 0.999, "passenger stays facing forward")
     check(root.get_camera_3d() == previous and gun.rounds == ammo and gun.weapon.visible == gun.active,
             "original view and weapon restored")
     check(not bar.drinking and bar.effects.remaining(GIGA.id) > 14.8, "full bonus starts after drinking")
@@ -162,6 +177,8 @@ func run() -> void:
     tap(KEY_E)
     check(bar.preview.is_visible_in_tree() and bar.preview.texture != null and
             root.get_visible_rect().encloses(bar.preview.get_global_rect()), "Giga preview on menu open")
+    check(bar.preview.size.y <= 96 and bar.panel.get_global_rect().encloses(bar.preview.get_global_rect()),
+            "compact preview fits inside the drink panel")
     click(MOUSE_BUTTON_WHEEL_DOWN)
     check(not bar.preview.visible, "Turbo does not show Giga artwork")
     click(MOUSE_BUTTON_WHEEL_UP)

@@ -17,6 +17,7 @@ var choosing := false
 var drinking: Drink
 var preview := TextureRect.new()
 var panel := Label.new()
+var _style := StyleBoxFlat.new()
 var _refresh_in := 0.0
 
 
@@ -30,16 +31,15 @@ func _ready() -> void:
     panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     panel.add_theme_font_size_override("font_size", 17)
-    var style := StyleBoxFlat.new()
-    style.bg_color = Color("101928ed")
-    style.set_content_margin_all(14)
-    style.set_corner_radius_all(8)
-    panel.add_theme_stylebox_override("normal", style)
+    _style.bg_color = Color("101928ed")
+    _style.set_content_margin_all(14)
+    _style.set_corner_radius_all(8)
+    panel.add_theme_stylebox_override("normal", _style)
     panel.add_child(preview)
     preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    preview.size = Vector2(220, 290)
+    preview.size = Vector2(72, 96)
     _refresh()
 
 
@@ -101,7 +101,7 @@ func _refresh() -> void:
         return
     var lines := PackedStringArray()
     var item := drinks[selected]
-    preview.visible = choosing and item.preview != null
+    var show_preview := choosing and item.preview != null
     if drinking:
         lines.append("Drinking   /   " + drinking.display_name)
     elif choosing:
@@ -119,9 +119,12 @@ func _refresh() -> void:
     if effects.earnings_multiplier > 1:
         lines.append("Score   ×%s" % String.num(effects.earnings_multiplier, 1))
     var message := "\n".join(lines)
-    if panel.text != message:
+    if panel.text != message or preview.visible != show_preview:
+        preview.visible = show_preview
+        _style.content_margin_right = preview.size.x + 28 if show_preview else 14
+        panel.custom_minimum_size.y = preview.size.y + 24 if show_preview else 0
         panel.text = message
         panel.reset_size()
     if preview.visible:
         preview.texture = item.preview
-        preview.position = Vector2((panel.size.x - preview.size.x) / 2.0, panel.size.y + 8.0)
+        preview.position = Vector2(panel.size.x - preview.size.x - 14, 14)

@@ -5,6 +5,8 @@ signal finished
 const Hands := preload("res://gameplay/powerups/can_hands.gd")
 const CENTER := Vector3.UP * 0.073
 const RELEASE := 2.55
+const RETURN_START := RELEASE + 0.22
+const RETURN_DURATION := 0.32
 const END := 3.15
 
 var camera := Camera3D.new()
@@ -74,8 +76,11 @@ func _pose(t: float) -> void:
     if _tab and not released:
         ring = to_local(_tab.to_global(Vector3(0, 0, -0.015)))
     hands.pose(grip.transform, t, RELEASE, ring)
-    camera.rotation.y = -side * 1.13 * smoothstep(2.21, 2.62, t)
-    camera.rotation.x = 0.10 * sip - 0.17 * smoothstep(2.7, END, t)
+    # Follow the toss briefly, then settle facing forward before handing back control.
+    var recenter := smoothstep(RETURN_START, RETURN_START + RETURN_DURATION, t)
+    camera.rotation.y = -side * 1.13 * smoothstep(2.21, 2.62, t) * (1.0 - recenter)
+    camera.rotation.x = 0.10 * sip - 0.17 * smoothstep(2.7, END, t) * (1.0 - recenter)
+    camera.fov = lerpf(68.0, 76.0, recenter)
 
 
 func _throw_can() -> void:
