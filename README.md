@@ -24,8 +24,13 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | R | R | Reset to the start |
 | Esc | Esc | Return to the menu |
 
+For donuts, hold throttle, full left or right steering and Space together.
+Start from rest or let the car slow into the circle. Release Space and
+steering while keeping the throttle down to drive out. For a single
+handbrake turn, leave the throttle off.
+
 Open `gameplay/vehicle/car.tscn` and select **Car** to tune Drive, Steering,
-and Grip and drift in the Inspector. Acceleration and braking use m/s².
+Grip and drift, and Power slides in the Inspector. Acceleration and braking use m/s².
 The speed setting is a target on level ground. Resistance reduces terminal
 speed slightly. The chassis uses four suspension rays and contact forces.
 Only reset directly changes the body transform. The solo scene translates

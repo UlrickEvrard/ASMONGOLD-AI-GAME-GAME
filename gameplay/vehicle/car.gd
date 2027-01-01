@@ -36,6 +36,11 @@ const DAMPER := 3500.0
 @export_range(0, 10, 0.1) var extra_braking := 7.0
 @export_range(0.1, 15, 0.1) var pressure_curve := 3.0
 
+@export_group("Power slides")
+@export_range(0, 0.6, 0.01) var corner_brake_relief := 0.32
+@export_range(0, 0.5, 0.01) var donut_grip_loss := 0.32
+
+var _power_slide := 0.0
 var _angle_hold := 0.0
 var _previous_slip := 0.0
 var _rear_grip := 1.0
@@ -78,6 +83,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
         _steering = 0.0
         steering_angle = 0.0
         drift = 0.0
+        _power_slide = 0.0
         _angle_hold = 0.0
         _previous_slip = 0.0
         _hold = 0.0
@@ -101,7 +107,16 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
     var thrust := _longitudinal_acceleration(speed)
     # Brake along actual travel even when the chassis is sliding sideways.
     var peak := lerpf(handbrake_deceleration + extra_braking, corner_deceleration, turn_amount)
-    var squeeze := peak * _pressure
+    var slide_relief := corner_brake_relief * turn_amount * (1.0 - smoothstep(0.35, 0.9, _hold))
+    var squeeze := peak * _pressure * (1.0 - slide_relief)
+    _power_slide = 0.0
+    # Feed power back in only at low speed with throttle, handbrake and steering.
+    # The tire forces sustain the circle without forcing a turn radius or heading.
+    if _slide and _drive > 0.0:
+        var pace := state.linear_velocity.slide(axes.y).length()
+        _power_slide = turn_amount * (1.0 - smoothstep(6.0, 12.0, pace))
+        thrust += _power_slide * acceleration * _pedal * (1.0 - smoothstep(4.0, 7.0, pace))
+        squeeze *= 1.0 - _power_slide
     for point in CONTACTS:
         _apply_contact(state, point, thrust, squeeze)
 
@@ -132,7 +147,7 @@ func _longitudinal_acceleration(speed: float) -> float:
     var limit := (maximum_speed_kmh if _pedal >= 0 else reverse_speed_kmh) / 3.6
     var power := acceleration * (1.0 if _pedal >= 0 else 0.6)
     var drive := _pedal * power * clampf((limit - absf(speed)) / (limit * 0.25), 0, 1)
-    # Preserve foot braking but never power through a handbrake slide.
+    # Separate foot braking from the low-speed throttle assist.
     if speed * _pedal < 0 and (not _slide or _pedal < 0):
         drive = _pedal * braking
     elif _slide:
@@ -165,12 +180,14 @@ func _apply_contact(state: PhysicsDirectBodyState3D, point: Vector3, thrust: flo
     var travel := state.linear_velocity.slide(normal)
     var grip := lerpf(1.0, corner_grip_multiplier, drift)
     if not front:
-        grip *= _rear_grip
+        grip *= _rear_grip * (1.0 - donut_grip_loss * _power_slide)
     var side := clampf(-velocity.dot(right) * 1.6, -lateral_grip, lateral_grip) * grip
     # Ground forces below the centre of mass generate pitch and roll.
     # Redirect lateral force across the path to conserve momentum during a slide.
     var direction := travel.normalized()
     var lateral := right - direction * right.dot(direction) * minf(1.0, _pressure * 10.0)
+    # Preserve cornering force at large slip angles, fading out near sideways travel.
+    lateral = lateral.lerp(lateral / maxf(lateral.length(), 0.12), _power_slide)
     var tire := forward * thrust / 9.8 + lateral * side
     tire -= direction * minf(travel.length() * 4.0, squeeze) / 9.8
     state.apply_force((normal + tire.limit_length(1.7)) * load, offset)

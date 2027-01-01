@@ -14,7 +14,7 @@ func run() -> void:
     floor_body.add_child(collider)
     root.add_child(floor_body)
     var cars := []
-    for i in 6:
+    for i in 7:
         var car := CAR.instantiate()
         car.position = Vector3(i * 300, 1, 0)
         root.add_child(car)
@@ -34,6 +34,8 @@ func run() -> void:
     cars[3].set_controls(0, -1, true, false)
     cars[4].linear_velocity = Vector3(0, 0, -40)
     cars[4].set_controls(1, 1, true, false)
+    # Start a left donut from rest. Car 4 enters a right donut from a fast turn.
+    cars[6].set_controls(1, -1, true, false)
     var peak_yaw := [0.0, 0.0]
     var last_slip := [0.0, 0.0]
     var samples := [144.0]
@@ -119,6 +121,42 @@ func run() -> void:
             quit(1)
             return
     print("PASS progressive braking, straight stop, left and right U-turns and restart")
+    await check_donuts([cars[4], cars[6]])
+
+
+func check_donuts(cars: Array) -> void:
+    var rotation := [0.0, 0.0]
+    var last_heading := [cars[0].rotation.y, cars[1].rotation.y]
+    var origins := [cars[0].position, cars[1].position]
+    var span := [0.0, 0.0]
+    for tick in 480:
+        await physics_frame
+        for i in 2:
+            var car = cars[i]
+            var direction := -1.0 if i == 0 else 1.0
+            rotation[i] += direction * angle_difference(last_heading[i], car.rotation.y)
+            last_heading[i] = car.rotation.y
+            span[i] = maxf(span[i], car.position.distance_to(origins[i]))
+            var slip := direction * wrapf(rad_to_deg(car.rotation.y) + course(car), -180, 180)
+            if car.global_basis.y.y < 0.9 or slip < 20 or slip > 65:
+                push_error("Lost stable sideslip during donut")
+                quit(1)
+                return
+    for i in 2:
+        print("Donut turns: ", rotation[i] / TAU, " span: ", span[i])
+        if rotation[i] < 2 * TAU or span[i] < 3 or span[i] > 12:
+            push_error("Expected at least two tight circles with real displacement")
+            quit(1)
+            return
+        cars[i].set_controls(1, 0, false, false)
+    for tick in 120:
+        await physics_frame
+    for car in cars:
+        if absf(car.angular_velocity.y) > 0.1 or car.speed_kmh() < 40 or car.global_basis.y.y < 0.95:
+            push_error("Car failed to straighten and accelerate out of the donut")
+            quit(1)
+            return
+    print("PASS sustained donuts in both directions and clean exit")
     quit()
 
 
