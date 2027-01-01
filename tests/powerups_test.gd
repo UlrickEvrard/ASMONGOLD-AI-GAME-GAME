@@ -71,6 +71,13 @@ func click(button: MouseButton) -> void:
     root.push_input(event)
 
 
+func panel_visible(panel: Label) -> bool:
+    var rect := panel.get_global_rect()
+    var viewport := root.get_visible_rect()
+    return panel.is_visible_in_tree() and rect.has_area() and viewport.encloses(rect) \
+        and is_equal_approx(viewport.end.x - rect.end.x, 24.0)
+
+
 func run() -> void:
     test_effects()
     change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
@@ -79,14 +86,19 @@ func run() -> void:
     var car = current_scene.get_node("Car")
     for tick in 50:
         await physics_frame
+    check(panel_visible(bar.panel) and "Energy drinks" in bar.panel.text, "drink hint is on screen")
     tap(KEY_E)
+    check(panel_visible(bar.panel) and "TURBO" in bar.panel.text, "selector displays Turbo")
     click(MOUSE_BUTTON_WHEEL_DOWN)
+    check(panel_visible(bar.panel) and "GIGA STONK" in bar.panel.text, "wheel updates visible selection")
     click(MOUSE_BUTTON_LEFT)
     check(bar.effects.reward(100) == 200 and not bar.choosing, "select and consume Giga Stonk")
     tap(KEY_E)
     click(MOUSE_BUTTON_WHEEL_UP)
     click(MOUSE_BUTTON_LEFT)
     check(car.driver_effects.speed_multiplier == 1.25 and bar.effects.reward(100) == 200, "Turbo plus Giga Stonk")
+    check(panel_visible(bar.panel) and "TURBO" in bar.panel.text and "GIGA STONK" in bar.panel.text,
+            "both timers fit on screen")
     var key := InputEventKey.new()
     key.physical_keycode = KEY_W
     key.pressed = true
@@ -121,6 +133,7 @@ func run() -> void:
     for tick in 12:
         await physics_frame
     check(ammo < 30 and gun.rounds == ammo and bar.choosing, "opening drinks stops held fire")
+    check(panel_visible(bar.panel) and "LMB" in bar.panel.text, "passenger sees drink controls")
     held.pressed = false
     root.push_input(held)
     click(MOUSE_BUTTON_WHEEL_DOWN)
@@ -135,6 +148,9 @@ func run() -> void:
     click(MOUSE_BUTTON_WHEEL_DOWN)
     check(gun.slot == 2, "wheel returns to weapon selection")
     tap(KEY_ESCAPE)
-    for tick in 45:
-        await physics_frame
+    # Give the real-time audio mixer time to retire the automatic shots.
+    var deadline := Time.get_ticks_msec() + 200
+    while Time.get_ticks_msec() < deadline:
+        OS.delay_msec(8)
+        await process_frame
     quit(1 if failures else 0)

@@ -21,9 +21,10 @@ func _ready() -> void:
     add_child(effects)
     get_node("../Car").driver_effects = effects
     add_child(panel)
-    panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    panel.position = Vector2(-344, 24)
     panel.custom_minimum_size.x = 320
+    # Keep the right edge inset as the label grows or the viewport resizes.
+    panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+    panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     panel.add_theme_font_size_override("font_size", 17)
     var style := StyleBoxFlat.new()
@@ -80,8 +81,9 @@ func _refresh() -> void:
         return
     var lines := PackedStringArray()
     if choosing:
-        lines.append("E   /   " + drinks[selected].display_name)
+        lines.append("%s    %d/%d" % [drinks[selected].display_name, selected + 1, drinks.size()])
         lines.append("Wheel   Select     LMB   Drink")
+        lines.append("RMB or E   Cancel")
     else:
         lines.append("E   /   Energy drinks")
     for drink in drinks:
