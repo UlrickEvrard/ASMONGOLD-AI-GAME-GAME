@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://gameplay/vehicle/car.gd" id="1"]
 [ext_resource type="Script" path="res://gameplay/vehicle/horn.gd" id="2"]
@@ -6,6 +6,8 @@
 [ext_resource type="ArrayMesh" path="res://gameplay/vehicle/visuals/body.tres" id="3_body"]
 [ext_resource type="ArrayMesh" path="res://gameplay/vehicle/visuals/wheel.tres" id="4_wheel"]
 [ext_resource type="Script" path="res://gameplay/vehicle/visuals/wheels.gd" id="5_wheels"]
+
+[ext_resource type="Script" path="res://gameplay/vehicle/visuals/skid_effects.gd" id="6_skid"]
 
 [sub_resource type="BoxShape3D" id="Hull"]
 size = Vector3(1.95, 1.12, 4.4)
@@ -54,3 +56,6 @@ shape = SubResource("Hull")
 
 [node name="Horn" type="AudioStreamPlayer" parent="."]
 script = ExtResource("2")
+
+[node name="SkidEffects" type="Node3D" parent="."]
+script = ExtResource("6_skid")

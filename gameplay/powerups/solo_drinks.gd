@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+signal selector_opened
+
 const Powerups := preload("res://gameplay/powerups/powerups.gd")
 const Drink := preload("res://gameplay/powerups/drink.gd")
 
@@ -36,10 +38,13 @@ func _input(event: InputEvent) -> void:
     if drinks.is_empty():
         return
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.physical_keycode == KEY_3:
+        if event.physical_keycode == KEY_E:
             choosing = not choosing
-        elif event.physical_keycode in [KEY_1, KEY_2]:
+            if choosing:
+                selector_opened.emit()
+        elif choosing and (event.physical_keycode == KEY_F or KEY_1 <= event.physical_keycode and event.physical_keycode <= KEY_9):
             choosing = false
+            _refresh()
             return
         else:
             return
@@ -75,10 +80,10 @@ func _refresh() -> void:
         return
     var lines := PackedStringArray()
     if choosing:
-        lines.append("3   /   " + drinks[selected].display_name)
+        lines.append("E   /   " + drinks[selected].display_name)
         lines.append("Wheel   Select     LMB   Drink")
     else:
-        lines.append("3   /   Energy drinks")
+        lines.append("E   /   Energy drinks")
     for drink in drinks:
         var time := effects.remaining(drink.id)
         if time > 0:

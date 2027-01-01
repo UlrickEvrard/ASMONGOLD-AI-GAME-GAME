@@ -1,6 +1,11 @@
 extends Node3D
 
 const MENU_PATH := "res://ui/main_menu/main_menu.tscn"
+const Passenger := preload("res://gameplay/shooting/passenger.gd")
+const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
+
+@export var loadout: Array[Spec]
+@onready var passenger := Passenger.new()
 
 @onready var car := $Car
 
@@ -8,6 +13,9 @@ const MENU_PATH := "res://ui/main_menu/main_menu.tscn"
 func _ready() -> void:
     %BackToMenu.pressed.connect(_return_to_menu)
     _build_pad()
+    add_child(passenger)
+    $Drinks.selector_opened.connect(passenger.cancel_fire_and_aim)
+    passenger.setup(car, $Camera3D, $HUD, loadout)
 
 
 func _physics_process(_delta: float) -> void:
@@ -16,13 +24,14 @@ func _physics_process(_delta: float) -> void:
     var turn := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
     car.set_controls(drive, turn, Input.is_physical_key_pressed(KEY_SPACE), Input.is_physical_key_pressed(KEY_H))
     $HUD/Panel/Title.text = "%d km/h" % roundi(car.speed_kmh())
+    $HUD/Panel/Status.text = "LMB  Fire   /   RMB  Aim" if passenger.active else "F  Shoot   /   R  Reset   /   H  Horn"
 
 
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
         _return_to_menu()
-    elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+    elif not passenger.active and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
         car.request_reset()
 
 

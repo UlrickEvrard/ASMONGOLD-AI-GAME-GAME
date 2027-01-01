@@ -88,12 +88,38 @@ func run() -> void:
         quit(1)
         return
     # Release just before completing the turn. The chassis should settle while moving.
+    cars[4].set_controls(0, 0, false, false)
+    var peak_heading: float = -cars[4].rotation.y
+    var straight_speed: float = cars[2].speed_kmh()
+    var previous_loss := 0.0
+    var held_speed := 0.0
     for tick in 160:
         for i in [1, 3]:
             var turn_sign := 1.0 if i == 1 else -1.0
             if course(cars[i]) * turn_sign >= 163:
                 cars[i].set_controls(0, 0, false, false)
         await physics_frame
+        var heading: float = -cars[4].rotation.y
+        peak_heading = maxf(peak_heading, heading)
+        if peak_heading - heading > deg_to_rad(1.0):
+            push_error("Chassis snapped back after releasing the slide")
+            quit(1)
+            return
+        if tick in [29, 59, 89]:
+            var loss: float = straight_speed - cars[2].speed_kmh()
+            if loss <= previous_loss:
+                push_error("Sustained braking did not ramp up")
+                quit(1)
+                return
+            previous_loss = loss
+            straight_speed = cars[2].speed_kmh()
+        if tick == 119:
+            held_speed = cars[5].speed_kmh()
+    if straight_speed > 125 or held_speed > 115 or cars[4].speed_kmh() < 130:
+        push_error("Expected braking only while held, in a straight line and a turn")
+        quit(1)
+        return
+    print("PASS sustained braking and no heading rebound")
     for i in [1, 3]:
         var car = cars[i]
         print("Final yaw: ", rad_to_deg(car.rotation.y), " speed: ", car.speed_kmh())

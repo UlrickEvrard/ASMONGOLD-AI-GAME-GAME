@@ -19,17 +19,80 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | W | Z | Accelerate |
 | S | S | Brake, then reverse |
 | A / D | Q / D | Steer |
-| Space | Space | Hold while steering to pivot and slide with minimal speed loss. Use S to slow down. |
+| Space | Space | Steer and slide with minimal braking for 2 s. Keep holding to ramp up braking over the next 1.5 s. Use S for immediate braking. |
 | H | H | Hold the horn |
-| R | R | Reset to the start |
+| E | E | Open or close the energy drink selector |
+| F | F | Switch between chase and first-person passenger view |
+| Mouse | Mouse | Look around in passenger view |
+| Left click | Left click | Fire, hold for automatic fire |
+| 1–5 / Wheel | 1–5 / Wheel | Select a weapon in passenger view |
+| Right click | Right click | Hold to zoom |
+| R | R | Reload in passenger view, reset the vehicle in chase view |
 | Esc | Esc | Return to the menu |
+
+### Shooting range
+
+Press **F** at spawn to face the nearest bullseye. You can still drive with
+the keyboard. The passenger camera hides the temporary shell until the
+cockpit is ready. Use the physical number row or scroll the wheel to switch.
+The HUD shows the current weapon, trigger mode and ammunition.
+
+| Slot | Test profile | Behaviour |
+| --- | --- | --- |
+| 1 | Revolver | Six shots, one per click |
+| 2 | Auto Carbine | Hold to fire at 750 RPM |
+| 3 | Burst Rifle | Three shots per press, then a short pause |
+| 4 | Scattergun | Eight pellets per shell |
+| 5 | Bolt Launcher | A visible projectile with travel time |
+
+Use **R** to reload or fire again when empty. Held automatic fire resumes
+after a reload. Switching weapons or leaving passenger view cancels held fire
+and unfinished bursts. Reloads continue in the background. Spare ammunition
+is unlimited for testing.
+
+Six targets award 100 points for a bullseye and 50 for an outer hit.
+They return after two seconds and do not block cars. Shots ignore the
+player's own car. Score and ammunition last
+until you leave Solo Test. The prototype is local only.
+
+### Adding a weapon
+
+1. Duplicate a profile in `gameplay/shooting/weapons/` and open the new
+   `.tres` in the Inspector. Select the trigger mode, RPM, magazine size,
+   reload duration, damage per pellet, range, spread, zoom and recoil.
+2. Open `gameplay/solo_room/solo_room.tscn`. On **SoloRoom**, append the
+   profile to **Loadout**. Order sets the slots. The wheel reaches every
+   slot, and number keys select the first nine.
+3. Run **Solo Test** and press **F**. Each slot has a separate
+   `WeaponState`, even when multiple slots share the same `WeaponSpec`.
+
+The following extensions are optional. All script paths below are relative
+to `gameplay/shooting/`.
+
+- **View Scene** accepts a Node3D with `weapon_view.gd` and an assigned
+  **Muzzle** Marker3D. For custom animation, extend the view as in
+  `revolver.gd`. An empty slot uses a simple model with the profile accent.
+  **Shot Sound** can replace the temporary sound.
+- **State Script** accepts a subclass of `weapon_state.gd`. Override
+  `set_trigger(pressed)`, `cancel_trigger()`, `reload()` or `advance(delta)`
+  for special rules. Return the number of shots fired from `advance`.
+  Keep per-player state off the shared profile.
+- **Projectile Scene** defaults to instant ray hits. Assign a Node3D scene
+  implementing `launch(direction, spec, exclude, emitter)` to control flight.
+  See `bolt.gd` for swept collisions, range and cleanup. The emitter lives
+  in the room so a shot can land after a weapon switch.
+- Damageable colliders on layers 1 or 3 implement
+  `receive_hit(damage, point, direction) -> int` and return awarded points,
+  or zero for no score. The range targets have one health point by default.
+
+### Driving
 
 For donuts, hold throttle, full left or right steering and Space together.
 Start from rest or brake with S to a slow roll before entering the circle. Release Space and
 steering while keeping the throttle down to drive out. For a rolling
 U-turn, release Space and steering just before reaching the desired heading.
 
-Open `gameplay/vehicle/car.tscn` and select **Car** to tune Drive, Steering,
+Open `gameplay/vehicle/car.tscn` and select **Car** to tune Body roll, Drive, Steering,
 Grip and drift, and Power slides in the Inspector. Acceleration and braking use m/s².
 The speed setting is a target on level ground. Resistance reduces terminal
 speed slightly. The chassis uses four suspension rays and contact forces.
@@ -39,8 +102,10 @@ network input source can supply the same values.
 
 ## Energy drinks
 
-Press **3** in Solo Test, scroll to choose a drink and left-click to use it.
-Right-click or press **3** again to cancel. Stock is unlimited for testing.
+Press **E** in Solo Test, scroll to choose a drink and left-click to use it.
+Right-click or press **E** again to cancel. Opening the selector stops held fire and
+aiming. While it is open, scrolling and clicking control drinks instead of
+weapons. Stock is unlimited for testing.
 TURBO boosts forward acceleration by 50% and the speed limit by 25% for
 8 seconds. When it ends, the car coasts naturally. GIGA STONK doubles
 positive rewards for 15 seconds. The HUD previews a $100 reward until
@@ -72,6 +137,9 @@ godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
+godot --headless --fixed-fps 60 --script res://tests/skid_test.gd
+godot --headless --fixed-fps 60 --script res://tests/shooting_test.gd
+godot --headless --fixed-fps 60 --script res://tests/weapons_test.gd
 godot --headless --fixed-fps 60 --script res://tests/powerups_test.gd
 ```
 

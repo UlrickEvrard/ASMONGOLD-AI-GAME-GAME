@@ -52,9 +52,10 @@ func test_effects() -> void:
     other.free()
 
 
-func select_drink() -> void:
+func tap(code: Key) -> void:
     var event := InputEventKey.new()
-    event.physical_keycode = KEY_3
+    event.physical_keycode = code
+    event.keycode = code
     event.pressed = true
     root.push_input(event)
     event.pressed = false
@@ -78,11 +79,11 @@ func run() -> void:
     var car = current_scene.get_node("Car")
     for tick in 50:
         await physics_frame
-    select_drink()
+    tap(KEY_E)
     click(MOUSE_BUTTON_WHEEL_DOWN)
     click(MOUSE_BUTTON_LEFT)
     check(bar.effects.reward(100) == 200 and not bar.choosing, "select and consume Giga Stonk")
-    select_drink()
+    tap(KEY_E)
     click(MOUSE_BUTTON_WHEEL_UP)
     click(MOUSE_BUTTON_LEFT)
     check(car.driver_effects.speed_multiplier == 1.25 and bar.effects.reward(100) == 200, "Turbo plus Giga Stonk")
@@ -103,4 +104,37 @@ func run() -> void:
     change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
     await scene_changed
     check(current_scene.get_node("Drinks").effects.reward(100) == 100, "new session has no stale effects")
+    var gun = current_scene.passenger
+    bar = current_scene.get_node("Drinks")
+    tap(KEY_F)
+    tap(KEY_3)
+    check(gun.active and gun.slot == 2 and not bar.choosing, "3 selects burst rifle")
+    tap(KEY_2)
+    var held := InputEventMouseButton.new()
+    held.button_index = MOUSE_BUTTON_LEFT
+    held.pressed = true
+    root.push_input(held)
+    for tick in 8:
+        await physics_frame
+    var ammo: int = gun.rounds
+    tap(KEY_E)
+    for tick in 12:
+        await physics_frame
+    check(ammo < 30 and gun.rounds == ammo and bar.choosing, "opening drinks stops held fire")
+    held.pressed = false
+    root.push_input(held)
+    click(MOUSE_BUTTON_WHEEL_DOWN)
+    click(MOUSE_BUTTON_LEFT)
+    for tick in 5:
+        await physics_frame
+    check(bar.effects.reward(100) == 200 and gun.slot == 1 and gun.rounds == ammo,
+            "passenger can select and drink without changing weapons or firing")
+    tap(KEY_E)
+    click(MOUSE_BUTTON_RIGHT)
+    check(not bar.choosing and not gun.aiming, "cancel drink without aiming")
+    click(MOUSE_BUTTON_WHEEL_DOWN)
+    check(gun.slot == 2, "wheel returns to weapon selection")
+    tap(KEY_ESCAPE)
+    for tick in 45:
+        await physics_frame
     quit(1 if failures else 0)
