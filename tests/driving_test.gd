@@ -36,8 +36,17 @@ func run() -> void:
     car = current_scene.get_node("Car")
     await wait_ticks(60)
     check(absf(car.position.y - 0.706) < 0.02, "gravity and suspension settle")
+    var body := car.get_node("Body") as MeshInstance3D
+    var wheels: Node3D = car.get_node("Wheels")
+    check(body.mesh is ArrayMesh and wheels.get_child_count() == 4, "low-poly body and four wheels")
+    for wheel in wheels.get_children():
+        var bottom: float = wheel.global_position.y + wheel.get_aabb().position.y
+        check(absf(bottom) < 0.02, wheel.name + " touches the ground")
+    var front := wheels.get_node("FrontRight") as MeshInstance3D
+    var rear := wheels.get_node("RearRight") as MeshInstance3D
     key(KEY_W, true)
     await wait_ticks(10)
+    check(front.basis.y.z < 0 and rear.basis.y.z < 0, "wheels roll forward")
     var early: float = car.speed_kmh()
     await wait_ticks(50)
     check(early > 0 and early < 3 and car.speed_kmh() > 15 and car.position.z < -1, "progressive acceleration")
@@ -50,6 +59,7 @@ func run() -> void:
     key(KEY_D, true)
     await wait_ticks(15)
     check(car.steering_angle < deg_to_rad(10) and car.angular_velocity.y < -0.05, "right steer at speed")
+    check(front.basis.x.z > 0.04 and absf(rear.basis.x.z) < 0.001, "only front wheels steer")
     var slip := absf(car.linear_velocity.dot(car.global_basis.x))
     key(KEY_SPACE, true)
     await wait_ticks(22)

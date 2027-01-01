@@ -40,6 +40,8 @@ const DAMPER := 3500.0
 @export_range(0, 0.6, 0.01) var corner_brake_relief := 0.32
 @export_range(0, 0.5, 0.01) var donut_grip_loss := 0.32
 
+# Per-corner ray lengths for visual suspension, in CONTACTS order.
+var suspension_lengths := PackedFloat32Array([0.706, 0.706, 0.706, 0.706])
 var _power_slide := 0.0
 var _angle_hold := 0.0
 var _previous_slip := 0.0
@@ -117,8 +119,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
         _power_slide = turn_amount * (1.0 - smoothstep(6.0, 12.0, pace))
         thrust += _power_slide * acceleration * _pedal * (1.0 - smoothstep(4.0, 7.0, pace))
         squeeze *= 1.0 - _power_slide
-    for point in CONTACTS:
-        _apply_contact(state, point, thrust, squeeze)
+    for i in CONTACTS.size():
+        _apply_contact(state, i, thrust, squeeze)
 
 
 func _update_steering(dt: float, axes: Basis, velocity: Vector3, turn_amount: float) -> void:
@@ -158,18 +160,22 @@ func _longitudinal_acceleration(speed: float) -> float:
     return drive - clampf(speed * 4.0, -resistance, resistance)
 
 
-func _apply_contact(state: PhysicsDirectBodyState3D, point: Vector3, thrust: float, squeeze: float) -> void:
+func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, squeeze: float) -> void:
+    var point: Vector3 = CONTACTS[index]
     var axes := state.transform.basis
     var start := state.transform * point
     var query := PhysicsRayQueryParameters3D.create(start, start - axes.y * REST_LENGTH, 1, [get_rid()])
     var hit := state.get_space_state().intersect_ray(query)
     if hit.is_empty():
+        suspension_lengths[index] = REST_LENGTH
         return
 
     var normal: Vector3 = hit.normal
     var offset: Vector3 = hit.position - state.transform.origin
     var velocity := state.linear_velocity + state.angular_velocity.cross(offset - state.center_of_mass)
-    var compression := REST_LENGTH - start.distance_to(hit.position)
+    var distance := start.distance_to(hit.position)
+    suspension_lengths[index] = distance
+    var compression := REST_LENGTH - distance
     var load := maxf(0, compression * SPRING - velocity.dot(normal) * DAMPER)
     var front := point.z < 0
     var forward := -axes.z

@@ -1,14 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://gameplay/vehicle/car.gd" id="1"]
 [ext_resource type="Script" path="res://gameplay/vehicle/horn.gd" id="2"]
 
-[sub_resource type="StandardMaterial3D" id="Paint"]
-albedo_color = Color(1, 0.48, 0.045, 1)
-
-[sub_resource type="BoxMesh" id="Body"]
-material = SubResource("Paint")
-size = Vector3(1.95, 1.12, 4.4)
+[ext_resource type="ArrayMesh" path="res://gameplay/vehicle/visuals/body.tres" id="3_body"]
+[ext_resource type="ArrayMesh" path="res://gameplay/vehicle/visuals/wheel.tres" id="4_wheel"]
+[ext_resource type="Script" path="res://gameplay/vehicle/visuals/wheels.gd" id="5_wheels"]
 
 [sub_resource type="BoxShape3D" id="Hull"]
 size = Vector3(1.95, 1.12, 4.4)
@@ -26,7 +23,31 @@ angular_damp = 0.85
 script = ExtResource("1")
 
 [node name="Body" type="MeshInstance3D" parent="."]
-mesh = SubResource("Body")
+position = Vector3(0, -0.706, 0)
+mesh = ExtResource("3_body")
+
+[node name="Wheels" type="Node3D" parent="."]
+script = ExtResource("5_wheels")
+
+[node name="FrontLeft" type="MeshInstance3D" parent="Wheels"]
+position = Vector3(-0.83, -0.336, -1.45)
+rotation = Vector3(0, 3.14159265, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="FrontRight" type="MeshInstance3D" parent="Wheels"]
+position = Vector3(0.83, -0.336, -1.45)
+rotation = Vector3(0, 0, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="RearLeft" type="MeshInstance3D" parent="Wheels"]
+position = Vector3(-0.83, -0.336, 1.45)
+rotation = Vector3(0, 3.14159265, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="RearRight" type="MeshInstance3D" parent="Wheels"]
+position = Vector3(0.83, -0.336, 1.45)
+rotation = Vector3(0, 0, 0)
+mesh = ExtResource("4_wheel")
 
 [node name="Hull" type="CollisionShape3D" parent="."]
 shape = SubResource("Hull")
