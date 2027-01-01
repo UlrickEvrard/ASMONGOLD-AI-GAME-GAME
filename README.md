@@ -47,6 +47,7 @@ godot --headless --quit-after 5
 godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
+godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,

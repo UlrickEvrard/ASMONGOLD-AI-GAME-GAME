@@ -16,9 +16,10 @@ const DAMPER := 3500.0
 @export_range(1, 20, 0.1) var braking := 12.0
 @export_range(0.1, 1, 0.01) var pedal_ramp_seconds := 0.32
 @export_group("Steering")
-@export_range(5, 45, 1) var steering_degrees := 32.0
-@export_range(1, 12, 0.5) var fast_steering_degrees := 5.0
-@export_range(1, 15, 0.1) var steering_response := 5.0
+@export_range(5, 45, 1) var steering_degrees := 41.0
+@export_range(1, 12, 0.5) var fast_steering_degrees := 8.5
+@export_range(1, 15, 0.1) var steering_response := 10.0
+@export_range(0, 15, 0.1) var corner_assist := 6.0
 @export_group("Grip and drift")
 @export_range(0.3, 2, 0.01) var lateral_grip := 1.22
 @export_range(0.05, 1, 0.01) var drift_rear_grip := 0.25
@@ -131,7 +132,10 @@ func _update_steering(dt: float, axes: Basis, velocity: Vector3, turn_amount: fl
     var angle_time := angle_ramp_seconds if _slide and turn_amount > 0 else grip_recovery_seconds
     _angle_hold = move_toward(_angle_hold, float(_slide) * turn_amount, dt / angle_time)
     var angle_gain := log(1.0 + angle_curve * _angle_hold) / log(1.0 + angle_curve)
-    steering_angle = _steering * deg_to_rad(lock + extra_steering_degrees * angle_gain)
+    # Countersteer through existing sideslip before asking the front tires to turn back.
+    var counter := atan2(velocity.dot(axes.x) * signf(_steering), maxf(1.0, -velocity.dot(axes.z)))
+    var correction := clampf(counter, 0.0, deg_to_rad(25.0)) * smoothstep(13.0, 25.0, -velocity.dot(axes.z))
+    steering_angle = _steering * (deg_to_rad(lock + extra_steering_degrees * angle_gain) + correction)
 
     # Anticipate increasing sideslip so rear support returns before angular overshoot.
     var travel := velocity.slide(axes.y)
@@ -186,6 +190,7 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     var travel := state.linear_velocity.slide(normal)
     var grip := lerpf(1.0, corner_grip_multiplier, drift)
     if not front:
+        grip *= 1.0 + 0.22 * (1.0 - drift) * smoothstep(1.0, 5.0, absf(travel.dot(axes.x)))
         grip *= _rear_grip * (1.0 - donut_grip_loss * _power_slide)
     var side := clampf(-velocity.dot(right) * 1.6, -lateral_grip, lateral_grip) * grip
     # Ground forces below the centre of mass generate pitch and roll.
@@ -197,3 +202,9 @@ func _apply_contact(state: PhysicsDirectBodyState3D, index: int, thrust: float, 
     var tire := forward * thrust / 9.8 + lateral * side
     tire -= direction * minf(travel.length() * 4.0, squeeze) / 9.8
     state.apply_force((normal + tire.limit_length(1.7)) * load, offset)
+    # Load-scaled lateral assist tightens the path without lifting the inside wheels.
+    # Fade it during a sustained pivot so normal tire forces take over for donuts.
+    var assist := corner_assist * _steering * smoothstep(3.0, 11.0, absf(travel.dot(-axes.z)))
+    assist *= 1.0 - smoothstep(0.55, 0.8, _hold)
+    var lateral_force := direction.cross(normal) * signf(travel.dot(-axes.z))
+    state.apply_central_force(lateral_force * assist * load / 9.8)
