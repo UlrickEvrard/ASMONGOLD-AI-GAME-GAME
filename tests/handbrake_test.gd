@@ -53,6 +53,13 @@ func run() -> void:
                     push_error("Yaw surge or sideslip reversal during a held turn")
                     quit(1)
                     return
+                if tick == 30 or tick == 60:
+                    var minimum := 3.5 if tick == 30 else 9.0
+                    print("Slip at tick ", tick, " for turn ", turn_sign, ": ", slip)
+                    if slip < minimum:
+                        push_error("Handbrake slide did not engage quickly enough")
+                        quit(1)
+                        return
                 last_slip[j] = slip
         var speed: float = cars[4].speed_kmh()
         if speed > last_speed + 0.01 or absf(speed - cars[1].speed_kmh()) > 0.2:
