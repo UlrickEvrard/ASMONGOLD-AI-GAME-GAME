@@ -10,7 +10,27 @@ messages. Solo Test opens an offline test scene without waiting for other player
 2. Press **F5** to launch the project using the Compatibility renderer.
 3. Choose **Create Room** or **Join Room** and check the message below the buttons.
 4. Choose **Solo Test** to enter a local 3D test pad. Use **Back to Menu** or
-   Escape to return. The test pad has no driving mechanics yet.
+   Escape to return. The pad is a 1.2 km square with lines every 20 m.
+
+## Solo controls
+
+| QWERTY | AZERTY | Action |
+| --- | --- | --- |
+| W | Z | Accelerate |
+| S | S | Brake, then reverse |
+| A / D | Q / D | Steer |
+| Space | Space | Hold to slide, release to regain grip |
+| H | H | Hold the horn |
+| R | R | Reset to the start |
+| Esc | Esc | Return to the menu |
+
+Open `gameplay/vehicle/car.tscn` and select **Car** to tune Drive, Steering,
+and Grip and drift in the Inspector. Acceleration and braking use m/s².
+The speed setting is a target on level ground. Resistance reduces terminal
+speed slightly. The chassis uses four suspension rays and contact forces.
+Only reset directly changes the body transform. The solo scene translates
+physical key states into `set_controls(drive, turn, slide, horn)`. A future
+network input source can supply the same values.
 
 ## Test
 
@@ -20,11 +40,14 @@ Run these commands from the repository root with Godot on your PATH.
 godot --headless --import
 godot --headless --quit-after 5
 godot --headless --script res://tests/main_menu_test.gd
+godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,
 opens the test scene, and verifies return to the menu. It exits with code 0 on success. Use F5 to
 check rendering, mouse clicks and keyboard navigation separately.
+
+The driving test injects key events and checks the default physics settings, camera, HUD, audio playback state and perimeter collision. Check actual sound and camera feel manually.
 
 ## Next milestone
 

@@ -1,17 +1,20 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://gameplay/solo_room/solo_room.gd" id="1_room"]
 
+[ext_resource type="PackedScene" path="res://gameplay/vehicle/car.tscn" id="2_car"]
+[ext_resource type="Script" path="res://gameplay/solo_room/chase_camera.gd" id="3_camera"]
+
 [sub_resource type="StandardMaterial3D" id="GroundMaterial"]
-albedo_color = Color(0.3, 0.35, 0.41, 1)
+albedo_color = Color(0.23, 0.25, 0.28, 1)
 roughness = 1.0
 
 [sub_resource type="BoxMesh" id="GroundMesh"]
 material = SubResource("GroundMaterial")
-size = Vector3(100, 1, 100)
+size = Vector3(1200, 1, 1200)
 
 [sub_resource type="BoxShape3D" id="GroundShape"]
-size = Vector3(100, 1, 100)
+size = Vector3(1200, 1, 1200)
 
 [node name="SoloRoom" type="Node3D"]
 script = ExtResource("1_room")
@@ -25,14 +28,21 @@ mesh = SubResource("GroundMesh")
 [node name="Collision" type="CollisionShape3D" parent="Ground"]
 shape = SubResource("GroundShape")
 
+[node name="Car" parent="." instance=ExtResource("2_car")]
+position = Vector3(0, 1, 0)
+
 [node name="Camera3D" type="Camera3D" parent="."]
 position = Vector3(0, 3, 8)
 rotation_degrees = Vector3(-12, 0, 0)
 current = true
+far = 1400.0
+script = ExtResource("3_camera")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-45, -30, 0)
 light_energy = 1.0
+shadow_enabled = true
+directional_shadow_max_distance = 55.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -45,12 +55,13 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="HUD/Panel"]
 theme_override_font_sizes/font_size = 28
-text = "SOLO TEST"
+text = "0 km/h"
 
 [node name="Status" type="Label" parent="HUD/Panel"]
-text = "LOCAL TEST SESSION / OFFLINE"
+text = "SOLO TEST    /    R   Reset    ·    H   Horn"
 
 [node name="BackToMenu" type="Button" parent="HUD/Panel"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
+focus_mode = 0
 text = "Back to Menu (Esc)"
