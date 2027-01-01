@@ -1,9 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://gameplay/solo_room/solo_room.gd" id="1_room"]
 
 [ext_resource type="PackedScene" path="res://gameplay/vehicle/car.tscn" id="2_car"]
 [ext_resource type="Script" path="res://gameplay/solo_room/chase_camera.gd" id="3_camera"]
+
+[ext_resource type="Script" path="res://gameplay/powerups/solo_drinks.gd" id="4_drinks"]
 
 [sub_resource type="StandardMaterial3D" id="GroundMaterial"]
 albedo_color = Color(0.23, 0.25, 0.28, 1)
@@ -65,3 +67,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 focus_mode = 0
 text = "Back to Menu (Esc)"
+
+[node name="Drinks" type="CanvasLayer" parent="."]
+script = ExtResource("4_drinks")

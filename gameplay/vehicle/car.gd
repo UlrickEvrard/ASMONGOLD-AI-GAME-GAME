@@ -1,5 +1,8 @@
 extends RigidBody3D
 
+const Powerups := preload("res://gameplay/powerups/powerups.gd")
+var driver_effects: Powerups
+
 # Distances in metres, forces in newtons. Local -Z is forward.
 const CONTACTS := [
     Vector3(-0.83, 0, -1.45), Vector3(0.83, 0, -1.45),
@@ -142,6 +145,9 @@ func _update_steering(dt: float, axes: Basis, velocity: Vector3, turn_amount: fl
 func _longitudinal_acceleration(speed: float) -> float:
     var limit := (maximum_speed_kmh if _pedal >= 0 else reverse_speed_kmh) / 3.6
     var power := acceleration * (1.0 if _pedal >= 0 else 0.6)
+    if _pedal > 0 and is_instance_valid(driver_effects):
+        limit *= driver_effects.speed_multiplier
+        power *= driver_effects.acceleration_multiplier
     var drive := _pedal * power * clampf((limit - absf(speed)) / (limit * 0.25), 0, 1)
     # Separate foot braking from the low-speed throttle assist.
     if speed * _pedal < 0 and (not _slide or _pedal < 0):

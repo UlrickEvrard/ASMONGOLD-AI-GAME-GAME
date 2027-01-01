@@ -37,6 +37,30 @@ Only reset directly changes the body transform. The solo scene translates
 physical key states into `set_controls(drive, turn, slide, horn)`. A future
 network input source can supply the same values.
 
+## Energy drinks
+
+Press **3** in Solo Test, scroll to choose a drink and left-click to use it.
+Right-click or press **3** again to cancel. Stock is unlimited for testing.
+TURBO boosts forward acceleration by 50% and the speed limit by 25% for
+8 seconds. When it ends, the car coasts naturally. GIGA STONK doubles
+positive rewards for 15 seconds. The HUD previews a $100 reward until
+the wallet is available.
+
+### Connecting an inventory
+
+- Create one instance of `gameplay/powerups/powerups.gd` per player. Assign
+  the driver's instance to `car.driver_effects` when switching seats.
+- Link each can to a `drink.gd` resource with a unique ID. Duplicate a
+  preset in `gameplay/powerups/` and add it to the Drinks array to test.
+  The mesh is independent of the effect.
+- Remove stock only if `effects.consume(drink)` succeeds. Reusing an ID
+  refreshes its timer. The strongest active multiplier wins for each stat.
+  Use `remaining(id)`, `applied` and `expired` to update UI.
+- Credit `effects.reward(base_amount)` once per payout. Costs stay unchanged.
+- For `revive.tres`, pass a zero-argument callable as the second argument.
+  It must validate and revive the ally and return true on success. This
+  preset stays out of Solo Test until downed teammates exist.
+
 ## Test
 
 Run these commands from the repository root with Godot on your PATH.
@@ -48,6 +72,7 @@ godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
+godot --headless --fixed-fps 60 --script res://tests/powerups_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,

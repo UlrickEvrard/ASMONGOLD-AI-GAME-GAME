@@ -1,0 +1,11 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gameplay/powerups/drink.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"turbo"
+display_name = "TURBO"
+duration = 8.0
+acceleration = 1.5
+top_speed = 1.25
