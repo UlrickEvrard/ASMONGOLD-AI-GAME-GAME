@@ -29,6 +29,11 @@ const DAMPER := 3500.0
 @export_range(0, 15, 0.5) var extra_steering_degrees := 7.0
 @export_range(1, 2, 0.05) var corner_grip_multiplier := 1.32
 
+@export_range(1, 5, 0.1) var full_brake_seconds := 3.2
+@export_range(0, 10, 0.1) var extra_braking := 5.0
+
+var _hold := 0.0
+var _pressure := 0.0
 var drift := 0.0
 var steering_angle := 0.0
 var _handbrake := 0.0
@@ -68,6 +73,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
         steering_angle = 0.0
         drift = 0.0
         _handbrake = 0.0
+        _hold = 0.0
+        _pressure = 0.0
         _reset = false
         return
 
@@ -80,28 +87,34 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
     _steering = move_toward(_steering, _turn, dt * steering_response)
     var turn_amount := smoothstep(0.0, 0.85, absf(_steering))
     _handbrake = move_toward(_handbrake, float(_slide), dt * 5.0)
+    # A short tap preserves momentum. Sustained pressure progressively locks the rear.
+    _hold = minf(_hold + dt / full_brake_seconds, 1.0) if _slide else 0.0
+    _pressure = move_toward(_pressure, _hold * _hold * _hold, dt * 5.0)
     var duration := drift_entry_seconds if _slide else grip_recovery_seconds
     drift = move_toward(drift, float(_slide) * turn_amount, dt / duration)
     var fast := smoothstep(0.0, 30.0, state.linear_velocity.length())
     var lock := lerpf(steering_degrees, fast_steering_degrees, fast)
     steering_angle = _steering * deg_to_rad(lock + extra_steering_degrees * _handbrake)
-    var thrust := _longitudinal_acceleration(speed, turn_amount)
+    var drag := lerpf(handbrake_deceleration, corner_deceleration, turn_amount)
+    var thrust := _longitudinal_acceleration(speed, drag)
+    # Brake along actual travel even when the chassis is sliding sideways.
+    var squeeze := (handbrake_deceleration + extra_braking - drag) * _pressure
     for point in CONTACTS:
-        _apply_contact(state, point, thrust)
+        _apply_contact(state, point, thrust, squeeze)
 
 
-func _longitudinal_acceleration(speed: float, turn_amount: float) -> float:
+func _longitudinal_acceleration(speed: float, drag: float) -> float:
     var limit := (maximum_speed_kmh if _pedal >= 0 else reverse_speed_kmh) / 3.6
     var power := acceleration * (1.0 if _pedal >= 0 else 0.6)
     var drive := _pedal * power * clampf((limit - absf(speed)) / (limit * 0.25), 0, 1)
     if speed * _pedal < 0:
         drive = _pedal * braking
-    var drag := lerpf(handbrake_deceleration, corner_deceleration, turn_amount)
+    drive *= 1.0 - _pressure
     var resistance := 0.45 + _handbrake * drag
     return drive - clampf(speed * 4.0, -resistance, resistance)
 
 
-func _apply_contact(state: PhysicsDirectBodyState3D, point: Vector3, thrust: float) -> void:
+func _apply_contact(state: PhysicsDirectBodyState3D, point: Vector3, thrust: float, squeeze: float) -> void:
     var axes := state.transform.basis
     var start := state.transform * point
     var query := PhysicsRayQueryParameters3D.create(start, start - axes.y * REST_LENGTH, 1, [get_rid()])
@@ -125,6 +138,7 @@ func _apply_contact(state: PhysicsDirectBodyState3D, point: Vector3, thrust: flo
     var slip := absf(travel.dot(axes.x)) / maxf(travel.length(), 1.0)
     var support := smoothstep(0.0, 0.18, slip)
     var rear := lerpf(drift_rear_grip, 1.05, support)
+    rear = lerpf(rear, 0.25, _pressure)
     var grip := lerpf(1.0, corner_grip_multiplier * (1.0 if front else rear), drift)
     var side := clampf(-velocity.dot(right) * 1.6, -lateral_grip, lateral_grip) * grip
     # Ground forces below the centre of mass generate pitch and roll.
@@ -132,4 +146,5 @@ func _apply_contact(state: PhysicsDirectBodyState3D, point: Vector3, thrust: flo
     var direction := travel.normalized()
     var lateral := right - direction * right.dot(direction) * _handbrake * absf(_steering)
     var tire := forward * thrust / 9.8 + lateral * side
+    tire -= direction * minf(travel.length() * 4.0, squeeze) / 9.8
     state.apply_force((normal + tire.limit_length(1.7)) * load, offset)

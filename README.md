@@ -19,7 +19,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | W | Z | Accelerate |
 | S | S | Brake, then reverse |
 | A / D | Q / D | Steer |
-| Space | Space | Steer to tighten a turn, hold straight to brake |
+| Space | Space | Tap while steering to tighten a turn. Hold to brake harder and pivot, or stop straight without steering. |
 | H | H | Hold the horn |
 | R | R | Reset to the start |
 | Esc | Esc | Return to the menu |

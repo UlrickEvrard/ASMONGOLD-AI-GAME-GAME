@@ -14,7 +14,7 @@ func run() -> void:
     floor_body.add_child(collider)
     root.add_child(floor_body)
     var cars := []
-    for i in 3:
+    for i in 4:
         var car := CAR.instantiate()
         car.position = Vector3(i * 300, 1, 0)
         root.add_child(car)
@@ -24,6 +24,8 @@ func run() -> void:
     for i in 3:
         cars[i].linear_velocity = Vector3(0, 0, -40)
         cars[i].set_controls(0, 0 if i == 2 else 1, i != 0, false)
+    cars[3].linear_velocity = Vector3(0, 0, -25)
+    cars[3].set_controls(0, -1, true, false)
     # Compare actual travel direction, not just body yaw, after two seconds.
     for tick in 121:
         await physics_frame
@@ -40,6 +42,36 @@ func run() -> void:
         quit(1)
         return
     print("PASS handbrake steering, momentum and straight-line braking")
+    var previous: float = cars[1].speed_kmh()
+    var loss := 144.0 - previous
+    for tick in 60:
+        await physics_frame
+    if previous - cars[1].speed_kmh() <= loss or cars[3].rotation.y < 0:
+        push_error("Expected stronger braking in the third second and leftward rotation")
+        quit(1)
+        return
+    for tick in 150:
+        await physics_frame
+    if cars[2].speed_kmh() > 1 or cars[2].global_basis.z.z < 0.99:
+        push_error("Straight braking failed to stop without turning")
+        quit(1)
+        return
+    for i in [1, 3]:
+        var car = cars[i]
+        print("Final yaw: ", rad_to_deg(car.rotation.y), " speed: ", car.speed_kmh())
+        if car.global_basis.z.z > -0.95 or car.global_basis.y.y < 0.95 or car.speed_kmh() > 1:
+            push_error("Expected an upright stop facing the opposite direction")
+            quit(1)
+            return
+        car.set_controls(1, 0, false, false)
+    for tick in 90:
+        await physics_frame
+    for i in [1, 3]:
+        if cars[i].linear_velocity.z < 5:
+            push_error("Could not drive away after the handbrake turn")
+            quit(1)
+            return
+    print("PASS progressive braking, straight stop, left and right U-turns and restart")
     quit()
 
 
