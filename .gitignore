@@ -1,0 +1,24 @@
+# Godot cache and local export credentials
+.godot/
+export_credentials.cfg
+*.translation
+
+# Local builds
+/build/
+/exports/
+*.pck
+*.exe
+
+# Local configuration and signing material
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.keystore
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
