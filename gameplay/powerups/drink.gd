@@ -5,6 +5,8 @@ enum Effect { TIMED, REVIVE }
 
 @export var id: StringName
 @export var display_name: String
+@export var preview: Texture2D
+@export var can_scene: PackedScene
 @export var effect := Effect.TIMED
 @export_range(0.1, 120.0, 0.1) var duration := 10.0
 @export_range(1.0, 4.0, 0.05) var acceleration := 1.0

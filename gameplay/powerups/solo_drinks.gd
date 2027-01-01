@@ -1,18 +1,21 @@
 extends CanvasLayer
 
 signal selector_opened
+signal drink_started(scene: PackedScene)
 
 const Powerups := preload("res://gameplay/powerups/powerups.gd")
 const Drink := preload("res://gameplay/powerups/drink.gd")
 
 # Unlimited test stock until the inventory and shop are available.
 @export var drinks: Array[Drink] = [
-    preload("res://gameplay/powerups/turbo.tres"),
     preload("res://gameplay/powerups/giga_stonk.tres"),
+    preload("res://gameplay/powerups/turbo.tres"),
 ]
 var effects := Powerups.new()
 var selected := 0
 var choosing := false
+var drinking: Drink
+var preview := TextureRect.new()
 var panel := Label.new()
 var _refresh_in := 0.0
 
@@ -32,11 +35,23 @@ func _ready() -> void:
     style.set_content_margin_all(14)
     style.set_corner_radius_all(8)
     panel.add_theme_stylebox_override("normal", style)
+    panel.add_child(preview)
+    preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    preview.size = Vector2(220, 290)
     _refresh()
 
 
+func finish_drink() -> void:
+    if drinking:
+        effects.consume(drinking)
+        drinking = null
+        _refresh()
+
+
 func _input(event: InputEvent) -> void:
-    if drinks.is_empty():
+    if drinks.is_empty() or drinking:
         return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.physical_keycode == KEY_E:
@@ -56,7 +71,12 @@ func _input(event: InputEvent) -> void:
             MOUSE_BUTTON_WHEEL_DOWN:
                 selected = (selected + 1) % drinks.size()
             MOUSE_BUTTON_LEFT:
-                if effects.consume(drinks[selected]):
+                var item := drinks[selected]
+                if item.can_scene and item.is_valid() and item.effect == Drink.Effect.TIMED:
+                    choosing = false
+                    drinking = item
+                    drink_started.emit(item.can_scene)
+                elif effects.consume(item):
                     choosing = false
             MOUSE_BUTTON_RIGHT:
                 choosing = false
@@ -80,8 +100,14 @@ func _refresh() -> void:
         panel.hide()
         return
     var lines := PackedStringArray()
-    if choosing:
+    var item := drinks[selected]
+    preview.visible = choosing and item.preview != null
+    if drinking:
+        lines.append("Drinking   /   " + drinking.display_name)
+    elif choosing:
         lines.append("%s    %d/%d" % [drinks[selected].display_name, selected + 1, drinks.size()])
+        if item.earnings > 1:
+            lines.append("Score ×%s    /    %ds" % [String.num(item.earnings, 1), item.duration])
         lines.append("Wheel   Select     LMB   Drink")
         lines.append("RMB or E   Cancel")
     else:
@@ -91,8 +117,11 @@ func _refresh() -> void:
         if time > 0:
             lines.append("%s    %ds" % [drink.display_name, ceili(time)])
     if effects.earnings_multiplier > 1:
-        lines.append("Score   ×%s" % str(effects.earnings_multiplier))
+        lines.append("Score   ×%s" % String.num(effects.earnings_multiplier, 1))
     var message := "\n".join(lines)
     if panel.text != message:
         panel.text = message
         panel.reset_size()
+    if preview.visible:
+        preview.texture = item.preview
+        preview.position = Vector2((panel.size.x - preview.size.x) / 2.0, panel.size.y + 8.0)

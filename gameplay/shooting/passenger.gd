@@ -7,6 +7,7 @@ const View := preload("res://gameplay/shooting/weapon_view.gd")
 const Emitter := preload("res://gameplay/shooting/shot_emitter.gd")
 
 @export var sensitivity := 0.0025
+var seat_side := 1.0
 var car: RigidBody3D
 var chase: Camera3D
 var emitter := Emitter.new()
@@ -91,6 +92,19 @@ func cancel_fire_and_aim() -> void:
     aiming = false
 
 
+func set_drinking(enabled: bool) -> void:
+    cancel_fire_and_aim()
+    set_process_unhandled_input(not enabled)
+    overlay.visible = active and not enabled
+    if weapon:
+        weapon.visible = active and not enabled
+    if not enabled:
+        if active:
+            make_current()
+        else:
+            chase.make_current()
+
+
 func set_active(enabled: bool) -> void:
     if active == enabled or not weapon:
         return
@@ -158,7 +172,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _follow_car() -> void:
     var vertical := minf(1.48, pitch + recoil)
     var axes := car.global_basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, vertical)
-    global_transform = Transform3D(axes, car.to_global(Vector3(0.43, 0.644, 0.08)))
+    global_transform = Transform3D(axes, car.to_global(Vector3(0.43 * seat_side, 0.644, 0.08)))
 
 
 func _physics_process(delta: float) -> void:

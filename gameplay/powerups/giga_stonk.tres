@@ -1,6 +1,9 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://gameplay/powerups/drink.gd" id="1"]
+
+[ext_resource type="Texture2D" path="res://gameplay/powerups/giga/preview.webp" id="2"]
+[ext_resource type="PackedScene" path="res://gameplay/powerups/giga/can.glb" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -8,3 +11,5 @@ id = &"giga_stonk"
 display_name = "GIGA STONK"
 duration = 15.0
 earnings = 2.0
+preview = ExtResource("2")
+can_scene = ExtResource("3")

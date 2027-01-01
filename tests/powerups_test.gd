@@ -78,6 +78,46 @@ func panel_visible(panel: Label) -> bool:
         and is_equal_approx(viewport.end.x - rect.end.x, 24.0)
 
 
+func drink_giga(side: int) -> void:
+    var bar = current_scene.get_node("Drinks")
+    var gun = current_scene.passenger
+    var car = current_scene.car
+    var previous := root.get_camera_3d()
+    var ammo: int = gun.rounds
+    click(MOUSE_BUTTON_LEFT)
+    var camera := root.get_camera_3d()
+    var sequence = camera.get_parent()
+    check(camera != previous and not gun.weapon.visible and not bar.preview.visible, "drink takes camera")
+    click(MOUSE_BUTTON_LEFT)
+    tap(KEY_E)
+    tap(KEY_4)
+    for tick in 40:
+        await physics_frame
+    var model = sequence.model
+    check(model.find_child("Tab", true, false).rotation.x > 0.1, "original tab opens")
+    for tick in 60:
+        await physics_frame
+    var sip = model.find_child("SipPoint", true, false)
+    check(sip.global_position.distance_to(camera.global_position) < 0.10, "opening reaches mouth")
+    check(bar.effects.reward(100) == 100 and not bar.choosing, "no early bonus or repeated consumption")
+    for tick in 55:
+        await physics_frame
+    var empty = model.get_parent()
+    check(empty is RigidBody3D and empty.get_parent() == current_scene, "can enters world physics")
+    check(car.to_local(empty.global_position).x * side > 1.0, "can clears the correct window")
+    var relative: Vector3 = empty.linear_velocity - car.linear_velocity
+    if not gun.active:
+        check(car.speed_kmh() > 25 and absf(relative.dot(car.global_basis.z)) < 3,
+                "driver keeps accelerating and thrown can inherits vehicle speed")
+    check(relative.dot(car.global_basis.x) * side > 3.0 and empty.angular_velocity.length() > 1,
+            "can flies outward and spins")
+    for tick in 37:
+        await physics_frame
+    check(root.get_camera_3d() == previous and gun.rounds == ammo and gun.weapon.visible == gun.active,
+            "original view and weapon restored")
+    check(not bar.drinking and bar.effects.remaining(GIGA.id) > 14.8, "full bonus starts after drinking")
+
+
 func test_score_bonus() -> void:
     var gun = current_scene.passenger
     var bar = current_scene.get_node("Drinks")
@@ -87,8 +127,7 @@ func test_score_bonus() -> void:
         await physics_frame
     check(gun.score == 100, "normal bullseye before drinking")
     tap(KEY_E)
-    click(MOUSE_BUTTON_WHEEL_DOWN)
-    click(MOUSE_BUTTON_LEFT)
+    await drink_giga(1)
     check(gun.score == 100 and "Score   ×2" in bar.panel.text, "bonus leaves earned points intact")
     click(MOUSE_BUTTON_LEFT)
     for tick in 3:
@@ -120,14 +159,30 @@ func run() -> void:
     var car = current_scene.get_node("Car")
     for tick in 50:
         await physics_frame
+    tap(KEY_E)
+    check(bar.preview.is_visible_in_tree() and bar.preview.texture != null and
+            root.get_visible_rect().encloses(bar.preview.get_global_rect()), "Giga preview on menu open")
+    click(MOUSE_BUTTON_WHEEL_DOWN)
+    check(not bar.preview.visible, "Turbo does not show Giga artwork")
+    click(MOUSE_BUTTON_WHEEL_UP)
+    click(MOUSE_BUTTON_RIGHT)
+    check(not bar.preview.visible and not bar.drinking, "cancel dismisses image without drinking")
     await test_score_bonus()
-    bar.selected = 0
     check(panel_visible(bar.panel) and "Energy drinks" in bar.panel.text, "drink hint is on screen")
     tap(KEY_E)
+    click(MOUSE_BUTTON_WHEEL_DOWN)
     check(panel_visible(bar.panel) and "TURBO" in bar.panel.text, "selector displays Turbo")
     click(MOUSE_BUTTON_WHEEL_DOWN)
     check(panel_visible(bar.panel) and "GIGA STONK" in bar.panel.text, "wheel updates visible selection")
-    click(MOUSE_BUTTON_LEFT)
+    var throttle := InputEventKey.new()
+    throttle.physical_keycode = KEY_W
+    throttle.pressed = true
+    Input.parse_input_event(throttle)
+    Input.flush_buffered_events()
+    await drink_giga(-1)
+    throttle.pressed = false
+    Input.parse_input_event(throttle)
+    Input.flush_buffered_events()
     check(bar.effects.reward(100) == 200 and not bar.choosing, "select and consume Giga Stonk")
     tap(KEY_E)
     click(MOUSE_BUTTON_WHEEL_UP)
@@ -149,10 +204,12 @@ func run() -> void:
     for tick in 100:
         await physics_frame
     check(car.driver_effects.speed_multiplier == 1 and car.driver_effects.acceleration_multiplier == 1, "timed car reset")
+    check(not current_scene.has_node("EmptyCan"), "discarded can cleaned up")
     change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
     await scene_changed
     check(current_scene.get_node("Drinks").effects.reward(100) == 100, "new session has no stale effects")
     var gun = current_scene.passenger
+    gun.seat_side = -1.0
     bar = current_scene.get_node("Drinks")
     tap(KEY_F)
     tap(KEY_3)
@@ -172,8 +229,7 @@ func run() -> void:
     check(panel_visible(bar.panel) and "LMB" in bar.panel.text, "passenger sees drink controls")
     held.pressed = false
     root.push_input(held)
-    click(MOUSE_BUTTON_WHEEL_DOWN)
-    click(MOUSE_BUTTON_LEFT)
+    await drink_giga(-1)
     for tick in 5:
         await physics_frame
     check(bar.effects.reward(100) == 200 and gun.slot == 1 and gun.rounds == ammo,

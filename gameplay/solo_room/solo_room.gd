@@ -2,8 +2,10 @@ extends Node3D
 
 const MENU_PATH := "res://ui/main_menu/main_menu.tscn"
 const Passenger := preload("res://gameplay/shooting/passenger.gd")
+const DrinkSequence := preload("res://gameplay/powerups/drink_sequence.gd")
 const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
 
+@export_enum("Left:-1", "Right:1") var passenger_side := 1
 @export var loadout: Array[Spec]
 @onready var passenger := Passenger.new()
 
@@ -15,8 +17,23 @@ func _ready() -> void:
     _build_pad()
     add_child(passenger)
     $Drinks.selector_opened.connect(passenger.cancel_fire_and_aim)
+    $Drinks.drink_started.connect(_start_drink)
+    passenger.seat_side = passenger_side
     passenger.setup(car, $Camera3D, $HUD, loadout)
     passenger.emitter.hit_scored.connect(_score_hit)
+
+
+func _start_drink(scene: PackedScene) -> void:
+    var sequence := DrinkSequence.new()
+    var side := passenger.seat_side if passenger.active else -1.0
+    passenger.set_drinking(true)
+    sequence.finished.connect(_finish_drink, CONNECT_ONE_SHOT)
+    sequence.start(car, side, scene)
+
+
+func _finish_drink() -> void:
+    passenger.set_drinking(false)
+    $Drinks.finish_drink()
 
 
 func _score_hit(base_points: int) -> void:
@@ -30,14 +47,17 @@ func _physics_process(_delta: float) -> void:
     var turn := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
     car.set_controls(drive, turn, Input.is_physical_key_pressed(KEY_SPACE), Input.is_physical_key_pressed(KEY_H))
     $HUD/Panel/Title.text = "%d km/h" % roundi(car.speed_kmh())
-    $HUD/Panel/Status.text = "LMB  Fire   /   RMB  Aim" if passenger.active else "F  Shoot   /   R  Reset   /   H  Horn"
+    if $Drinks.drinking:
+        $HUD/Panel/Status.text = "Drinking   /   Steering available"
+    else:
+        $HUD/Panel/Status.text = "LMB  Fire   /   RMB  Aim" if passenger.active else "F  Shoot   /   R  Reset   /   H  Horn"
 
 
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
         _return_to_menu()
-    elif not passenger.active and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+    elif not $Drinks.drinking and not passenger.active and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
         car.request_reset()
 
 

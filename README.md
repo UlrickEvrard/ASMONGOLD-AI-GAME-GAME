@@ -106,6 +106,17 @@ Press **E** in Solo Test, scroll to choose a drink and left-click to use it.
 Right-click or press **E** again to cancel. Opening the selector stops held fire and
 aiming. While it is open, scrolling and clicking control drinks instead of
 weapons. Stock is unlimited for testing.
+
+GIGA STONK is selected on first opening. Left-click its preview to open
+the tab, drink and throw the empty can in first person. You can keep
+driving during the sequence. Your camera and weapon return before the
+15-second bonus starts. TURBO still takes effect immediately.
+
+In Solo Test the chase view represents the driver (left window).
+Passenger view defaults to the right seat. Set **Passenger Side** on
+**SoloRoom** to **Left** to test a left-side passenger. The discarded can
+inherits vehicle motion and stays in the world for four seconds.
+
 TURBO boosts forward acceleration by 50% and the speed limit by 25% for
 8 seconds. When it ends, the car coasts naturally. GIGA STONK doubles
 points earned for 15 seconds. A bullseye awards 200 points and an outer
