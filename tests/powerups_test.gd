@@ -78,6 +78,40 @@ func panel_visible(panel: Label) -> bool:
         and is_equal_approx(viewport.end.x - rect.end.x, 24.0)
 
 
+func test_score_bonus() -> void:
+    var gun = current_scene.passenger
+    var bar = current_scene.get_node("Drinks")
+    tap(KEY_F)
+    click(MOUSE_BUTTON_LEFT)
+    for tick in 125:
+        await physics_frame
+    check(gun.score == 100, "normal bullseye before drinking")
+    tap(KEY_E)
+    click(MOUSE_BUTTON_WHEEL_DOWN)
+    click(MOUSE_BUTTON_LEFT)
+    check(gun.score == 100 and "Score   ×2" in bar.panel.text, "bonus leaves earned points intact")
+    click(MOUSE_BUTTON_LEFT)
+    for tick in 3:
+        await physics_frame
+    check(gun.score == 300 and gun.reward == 200, "boosted bullseye and hit feedback")
+    for tick in 125:
+        await physics_frame
+    gun.yaw = -0.03
+    click(MOUSE_BUTTON_LEFT)
+    for tick in 3:
+        await physics_frame
+    check(gun.score == 400 and gun.reward == 100, "boosted outer hit")
+    gun.yaw = 0.0
+    for tick in 775:
+        await physics_frame
+    click(MOUSE_BUTTON_LEFT)
+    for tick in 3:
+        await physics_frame
+    check(gun.score == 500 and gun.reward == 100 and "×2" not in bar.panel.text,
+            "normal scoring after 15 seconds, previously earned bonus retained")
+    tap(KEY_F)
+
+
 func run() -> void:
     test_effects()
     change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
@@ -86,6 +120,8 @@ func run() -> void:
     var car = current_scene.get_node("Car")
     for tick in 50:
         await physics_frame
+    await test_score_bonus()
+    bar.selected = 0
     check(panel_visible(bar.panel) and "Energy drinks" in bar.panel.text, "drink hint is on screen")
     tap(KEY_E)
     check(panel_visible(bar.panel) and "TURBO" in bar.panel.text, "selector displays Turbo")

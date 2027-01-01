@@ -41,7 +41,6 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: A
         part.layers = 2
     set_cull_mask_value(2, false)
     get_parent().add_child(emitter)
-    emitter.hit_scored.connect(_on_hit)
     for spec in loadout:
         if spec:
             slots.append(State.create(spec))
@@ -187,7 +186,7 @@ func _process(delta: float) -> void:
         overlay.queue_redraw()
 
 
-func _on_hit(points: int) -> void:
+func award_points(points: int) -> void:
     score += points
     reward = reward + points if hit_time > 0 else points
     hit_time = 0.22

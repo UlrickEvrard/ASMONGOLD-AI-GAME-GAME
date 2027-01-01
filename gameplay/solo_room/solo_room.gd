@@ -16,6 +16,12 @@ func _ready() -> void:
     add_child(passenger)
     $Drinks.selector_opened.connect(passenger.cancel_fire_and_aim)
     passenger.setup(car, $Camera3D, $HUD, loadout)
+    passenger.emitter.hit_scored.connect(_score_hit)
+
+
+func _score_hit(base_points: int) -> void:
+    # Resolve the player's bonus once at impact, including for shots still in flight.
+    passenger.award_points($Drinks.effects.reward(base_points))
 
 
 func _physics_process(_delta: float) -> void:

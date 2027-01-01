@@ -91,7 +91,7 @@ func _refresh() -> void:
         if time > 0:
             lines.append("%s    %ds" % [drink.display_name, ceili(time)])
     if effects.earnings_multiplier > 1:
-        lines.append("Reward preview   $100 → $%d" % effects.reward(100))
+        lines.append("Score   ×%s" % str(effects.earnings_multiplier))
     var message := "\n".join(lines)
     if panel.text != message:
         panel.text = message

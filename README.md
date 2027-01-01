@@ -108,8 +108,9 @@ aiming. While it is open, scrolling and clicking control drinks instead of
 weapons. Stock is unlimited for testing.
 TURBO boosts forward acceleration by 50% and the speed limit by 25% for
 8 seconds. When it ends, the car coasts naturally. GIGA STONK doubles
-positive rewards for 15 seconds. The HUD previews a $100 reward until
-the wallet is available.
+points earned for 15 seconds. A bullseye awards 200 points and an outer
+hit awards 100. The multiplier applies at impact, including for bolts in
+flight. Existing points stay unchanged. Drinking again refreshes the timer.
 
 ### Connecting an inventory
 
