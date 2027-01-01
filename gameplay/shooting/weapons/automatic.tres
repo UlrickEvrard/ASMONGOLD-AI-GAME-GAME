@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gameplay/shooting/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Auto Carbine"
+accent = Color(1, 0.34, 0.16, 1)
+sound_pitch = 1.32
+fire_mode = 1
+rounds_per_minute = 750.0
+capacity = 30
+reload_seconds = 1.65
+damage = 12.0
+spread_degrees = 1.65
+aimed_spread_scale = 0.4
+recoil_degrees = 0.45
+recovery_seconds = 0.11

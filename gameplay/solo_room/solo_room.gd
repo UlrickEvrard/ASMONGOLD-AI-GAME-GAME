@@ -2,6 +2,9 @@ extends Node3D
 
 const MENU_PATH := "res://ui/main_menu/main_menu.tscn"
 const Passenger := preload("res://gameplay/shooting/passenger.gd")
+const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
+
+@export var loadout: Array[Spec]
 @onready var passenger := Passenger.new()
 
 @onready var car := $Car
@@ -11,7 +14,7 @@ func _ready() -> void:
     %BackToMenu.pressed.connect(_return_to_menu)
     _build_pad()
     add_child(passenger)
-    passenger.setup(car, $Camera3D, $HUD)
+    passenger.setup(car, $Camera3D, $HUD, loadout)
 
 
 func _physics_process(_delta: float) -> void:

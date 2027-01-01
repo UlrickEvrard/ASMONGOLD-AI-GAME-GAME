@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gameplay/shooting/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Burst Rifle"
+accent = Color(0.35, 0.65, 1, 1)
+sound_pitch = 1.14
+fire_mode = 2
+rounds_per_minute = 900.0
+burst_size = 3
+burst_pause = 0.28
+capacity = 24
+reload_seconds = 1.8
+damage = 17.0
+range_m = 360.0
+spread_degrees = 0.65
+aim_fov = 38.0
+recoil_degrees = 0.55

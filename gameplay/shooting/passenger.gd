@@ -1,30 +1,37 @@
 extends Camera3D
 
 const Target := preload("res://gameplay/shooting/target.gd")
-const Revolver := preload("res://gameplay/shooting/revolver.gd")
-const CAPACITY := 6
-const RELOAD_TIME := 1.25
+const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
+const State := preload("res://gameplay/shooting/weapon_state.gd")
+const View := preload("res://gameplay/shooting/weapon_view.gd")
+const Emitter := preload("res://gameplay/shooting/shot_emitter.gd")
 
 @export var sensitivity := 0.0025
 var car: RigidBody3D
 var chase: Camera3D
-var weapon := Revolver.new()
+var emitter := Emitter.new()
+var slots: Array[State] = []
+var _views: Array[View] = []
+var slot := -1
+var state: State
+var weapon: View
+var rounds: int:
+    get: return state.rounds
+var reload_left: float:
+    get: return state.reload_left
 var overlay := Control.new()
 var active := false
 var aiming := false
-var pending := false
 var yaw := 0.0
 var pitch := 0.0
-var cooldown := 0.0
-var reload_left := 0.0
+var recoil := 0.0
 var hit_time := 0.0
-var rounds := CAPACITY
 var score := 0
 var reward := 0
 var previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
 
 
-func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer) -> void:
+func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: Array[Spec]) -> void:
     car = vehicle
     chase = outside
     near = 0.025
@@ -33,8 +40,13 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer) -> void:
     for part in car.find_children("*", "MeshInstance3D"):
         part.layers = 2
     set_cull_mask_value(2, false)
-    add_child(weapon)
-    weapon.hide()
+    get_parent().add_child(emitter)
+    emitter.hit_scored.connect(_on_hit)
+    for spec in loadout:
+        if spec:
+            slots.append(State.create(spec))
+    _views.resize(slots.size())
+    equip(0)
     hud.add_child(overlay)
     overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,12 +60,39 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer) -> void:
         target.rotation.y = atan2(-point.x, -point.z)
 
 
+func equip(index: int) -> void:
+    if index < 0 or index >= slots.size() or index == slot:
+        return
+    var next := slots[index]
+    if not _views[index]:
+        var scene := next.spec.view_scene
+        var model := scene.instantiate() if scene else View.new()
+        if not model is View:
+            push_error("Weapon view must extend weapon_view.gd")
+            model.free()
+            return
+        model.spec = next.spec
+        add_child(model)
+        _views[index] = model
+    if weapon:
+        state.cancel_trigger()
+        weapon.stop()
+        weapon.hide()
+    slot = index
+    state = next
+    weapon = _views[index]
+    weapon.visible = active
+    recoil = 0.0
+    weapon.animate(0.0, aiming, reload_left / state.spec.reload_seconds)
+
+
 func set_active(enabled: bool) -> void:
-    if active == enabled:
+    if active == enabled or not weapon:
         return
     active = enabled
-    pending = false
+    state.cancel_trigger()
     aiming = false
+    recoil = 0.0
     weapon.visible = enabled
     overlay.visible = enabled
     if enabled:
@@ -65,12 +104,13 @@ func set_active(enabled: bool) -> void:
         make_current()
     else:
         Input.mouse_mode = previous_mouse_mode
-        weapon.sound.stop()
+        weapon.stop()
         chase.make_current()
 
 
 func _exit_tree() -> void:
-    weapon.sound.stop()
+    if weapon:
+        weapon.stop()
     if active:
         Input.mouse_mode = previous_mouse_mode
 
@@ -82,96 +122,70 @@ func _notification(what: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.physical_keycode == KEY_F:
+        var key: Key = event.physical_keycode
+        if key == KEY_F:
             set_active(not active)
-        elif active and event.physical_keycode == KEY_R:
-            _reload()
+        elif active and key == KEY_R:
+            state.reload()
+        elif active and key >= KEY_1 and key <= KEY_9:
+            equip(key - KEY_1)
         else:
             return
     elif active and event is InputEventMouseMotion:
         yaw = wrapf(yaw - event.screen_relative.x * sensitivity, -PI, PI)
         pitch = clampf(pitch - event.screen_relative.y * sensitivity, -1.32, 1.32)
     elif active and event is InputEventMouseButton:
-        if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-            pending = cooldown <= 0 and reload_left <= 0
-        elif event.button_index == MOUSE_BUTTON_RIGHT:
-            aiming = event.pressed
+        match event.button_index:
+            MOUSE_BUTTON_LEFT:
+                state.set_trigger(event.pressed)
+            MOUSE_BUTTON_RIGHT:
+                aiming = event.pressed
+            MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+                if event.pressed:
+                    var step := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+                    equip(posmod(slot + step, slots.size()))
+            _:
+                return
     else:
         return
     get_viewport().set_input_as_handled()
 
 
-func _reload() -> void:
-    if reload_left <= 0 and rounds < CAPACITY:
-        pending = false
-        reload_left = RELOAD_TIME
-
-
 func _follow_car() -> void:
-    var axes := car.global_basis
-    global_transform = Transform3D(axes * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch),
-            car.to_global(Vector3(0.43, 0.644, 0.08)))
+    var vertical := minf(1.48, pitch + recoil)
+    var axes := car.global_basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, vertical)
+    global_transform = Transform3D(axes, car.to_global(Vector3(0.43, 0.644, 0.08)))
 
 
 func _physics_process(delta: float) -> void:
-    cooldown = maxf(0, cooldown - delta)
     hit_time = maxf(0, hit_time - delta)
-    if reload_left > 0:
-        reload_left = maxf(0, reload_left - delta)
-        if reload_left == 0:
-            rounds = CAPACITY
-    if active and pending:
-        pending = false
-        _follow_car()
-        _fire()
+    # Holstered weapons keep reloading, but switching cancels their trigger.
+    for item in slots:
+        var shots := item.advance(delta)
+        if item != state or not active:
+            continue
+        var spec := item.spec
+        var kick := deg_to_rad(spec.recoil_degrees)
+        recoil = move_toward(recoil, 0.0, delta * kick / spec.recovery_seconds)
+        for i in shots:
+            _follow_car()
+            emitter.shoot(spec, global_transform, weapon.flash.global_position, car.get_rid(), aiming)
+            weapon.fire()
+            recoil = minf(recoil + kick, kick * 3.0)
 
 
 func _process(delta: float) -> void:
     if active:
         _follow_car()
-        fov = move_toward(fov, 49.0 if aiming else 76.0, delta * 190)
-        weapon.animate(delta, aiming, reload_left / RELOAD_TIME)
+        fov = move_toward(fov, state.spec.aim_fov if aiming else 76.0, delta * 190)
+        weapon.animate(delta, aiming, reload_left / state.spec.reload_seconds)
         overlay.queue_redraw()
 
 
-func _fire() -> void:
-    if rounds == 0:
-        _reload()
-        return
-    cooldown = 0.26
-    rounds -= 1
-    weapon.fire()
-    var end := global_position - global_basis.z * 250
-    var ray := PhysicsRayQueryParameters3D.create(global_position, end, 5, [car.get_rid()])
-    ray.collide_with_areas = true
-    var result := get_world_3d().direct_space_state.intersect_ray(ray)
-    if not result.is_empty():
-        end = result.position
-        if result.collider is Target:
-            reward = result.collider.hit(end)
-            score += reward
-            hit_time = 0.22
-    _tracer(end)
-
-
-func _tracer(end: Vector3) -> void:
-    var start := weapon.flash.global_position
-    var distance := start.distance_to(end)
-    if distance < 0.05:
-        return
-    var line := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(0.012, 0.012, distance)
-    var paint := StandardMaterial3D.new()
-    paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    paint.albedo_color = Color("ffcd68")
-    mesh.material = paint
-    line.mesh = mesh
-    line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    get_parent().add_child(line)
-    line.global_position = (start + end) / 2
-    line.look_at(end, global_basis.y)
-    line.create_tween().tween_callback(line.queue_free).set_delay(0.055)
+func _on_hit(points: int) -> void:
+    score += points
+    reward = reward + points if hit_time > 0 else points
+    hit_time = 0.22
 
 
 func _draw_hud() -> void:
@@ -184,13 +198,17 @@ func _draw_hud() -> void:
     var font := ThemeDB.fallback_font
     if hit_time > 0:
         overlay.draw_string(font, center + Vector2(18, -18), "+%d" % reward, 0, -1, 23, gold)
-    var corner := overlay.size - Vector2(320, 104)
-    overlay.draw_rect(Rect2(corner, Vector2(296, 80)), Color("101928ed"))
-    var ammo := "%d / 6" % rounds
+    var corner := overlay.size - Vector2(370, 132)
+    overlay.draw_rect(Rect2(corner, Vector2(346, 108)), Color("101928ed"))
+    var spec := state.spec
+    var mode: String = ["SEMI", "AUTO", "BURST"][spec.fire_mode]
+    var nameplate := "%d  %s    /    %s" % [slot + 1, spec.display_name, mode]
+    overlay.draw_string(font, corner + Vector2(16, 25), nameplate, 0, 318, 17, gold)
+    var ammo := "%d / %d" % [rounds, spec.capacity]
     if reload_left > 0:
         ammo = "RELOADING"
     elif rounds == 0:
         ammo = "R  RELOAD"
-    overlay.draw_string(font, corner + Vector2(16, 32), ammo, 0, -1, 21, gold)
-    overlay.draw_string(font, corner + Vector2(164, 32), "PTS  %d" % score, 0, -1, 21)
-    overlay.draw_string(font, corner + Vector2(16, 61), "R   Reload      F   Chase camera", 0, -1, 16)
+    overlay.draw_string(font, corner + Vector2(16, 60), ammo, 0, -1, 21, Color.WHITE)
+    overlay.draw_string(font, corner + Vector2(192, 60), "PTS  %d" % score, 0, -1, 21)
+    overlay.draw_string(font, corner + Vector2(16, 92), "Wheel   Switch     R   Reload     F   Exit", 0, -1, 16)

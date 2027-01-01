@@ -57,6 +57,16 @@ func ticks(count: int) -> void:
         await physics_frame
 
 
+func finish() -> void:
+    # Fixed physics frames can outrun the real-time audio mixer in headless mode.
+    # Let the mixer retire stopped voices before tearing down the audio server.
+    var deadline := Time.get_ticks_msec() + 200
+    while Time.get_ticks_msec() < deadline:
+        OS.delay_msec(8)
+        await process_frame
+    quit(1 if failures else 0)
+
+
 func run() -> void:
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     await scene_changed
@@ -120,6 +130,4 @@ func run() -> void:
     tap(KEY_ESCAPE)
     await ticks(5)
     check(current_scene.name == "MainMenu" and Input.mouse_mode == original_mouse, "escape restores menu and cursor")
-    # Allow the audio mixer to release queued playback buffers before shutdown.
-    await ticks(35)
-    quit(1 if failures else 0)
+    await finish()

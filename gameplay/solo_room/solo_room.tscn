@@ -1,9 +1,16 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://gameplay/solo_room/solo_room.gd" id="1_room"]
 
 [ext_resource type="PackedScene" path="res://gameplay/vehicle/car.tscn" id="2_car"]
 [ext_resource type="Script" path="res://gameplay/solo_room/chase_camera.gd" id="3_camera"]
+
+[ext_resource type="Script" path="res://gameplay/shooting/weapon_spec.gd" id="4_spec"]
+[ext_resource type="Resource" path="res://gameplay/shooting/weapons/revolver.tres" id="5_revolver"]
+[ext_resource type="Resource" path="res://gameplay/shooting/weapons/automatic.tres" id="6_automatic"]
+[ext_resource type="Resource" path="res://gameplay/shooting/weapons/burst.tres" id="7_burst"]
+[ext_resource type="Resource" path="res://gameplay/shooting/weapons/scatter.tres" id="8_scatter"]
+[ext_resource type="Resource" path="res://gameplay/shooting/weapons/launcher.tres" id="9_launcher"]
 
 [sub_resource type="StandardMaterial3D" id="GroundMaterial"]
 albedo_color = Color(0.23, 0.25, 0.28, 1)
@@ -18,6 +25,7 @@ size = Vector3(1200, 1, 1200)
 
 [node name="SoloRoom" type="Node3D"]
 script = ExtResource("1_room")
+loadout = Array[ExtResource("4_spec")]([ExtResource("5_revolver"), ExtResource("6_automatic"), ExtResource("7_burst"), ExtResource("8_scatter"), ExtResource("9_launcher")])
 
 [node name="Ground" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.5, 0)

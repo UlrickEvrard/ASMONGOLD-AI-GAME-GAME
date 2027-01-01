@@ -1,7 +1,9 @@
 extends Area3D
 
 const RADIUS := 1.1
+@export_range(1.0, 1000.0, 1.0) var health := 1.0
 var remaining := 0.0
+var _damage := 0.0
 
 
 func _ready() -> void:
@@ -31,9 +33,13 @@ func _ready() -> void:
         add_child(ring)
 
 
-func hit(point: Vector3) -> int:
+func receive_hit(damage: float, point: Vector3, _direction: Vector3) -> int:
     if remaining > 0:
         return 0
+    _damage += damage
+    if _damage < health:
+        return 0
+    _damage = 0.0
     remaining = 2.0
     visible = false
     collision_layer = 0

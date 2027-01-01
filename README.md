@@ -23,7 +23,8 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | H | H | Hold the horn |
 | F | F | Switch between chase and first-person passenger view |
 | Mouse | Mouse | Look around in passenger view |
-| Left click | Left click | Fire once |
+| Left click | Left click | Fire, hold for automatic fire |
+| 1–5 / Wheel | 1–5 / Wheel | Select a weapon in passenger view |
 | Right click | Right click | Hold to zoom |
 | R | R | Reload in passenger view, reset the vehicle in chase view |
 | Esc | Esc | Return to the menu |
@@ -32,13 +33,56 @@ messages. Solo Test opens an offline test scene without waiting for other player
 
 Press **F** at spawn to face the nearest bullseye. You can still drive with
 the keyboard. The passenger camera hides the temporary shell until the
-cockpit is ready. Click to fire the six-shot test revolver. Reload with R
-or click again when empty. Spare ammunition is unlimited for testing.
+cockpit is ready. Use the physical number row or scroll the wheel to switch.
+The HUD shows the current weapon, trigger mode and ammunition.
+
+| Slot | Test profile | Behaviour |
+| --- | --- | --- |
+| 1 | Revolver | Six shots, one per click |
+| 2 | Auto Carbine | Hold to fire at 750 RPM |
+| 3 | Burst Rifle | Three shots per press, then a short pause |
+| 4 | Scattergun | Eight pellets per shell |
+| 5 | Bolt Launcher | A visible projectile with travel time |
+
+Use **R** to reload or fire again when empty. Held automatic fire resumes
+after a reload. Switching weapons or leaving passenger view cancels held fire
+and unfinished bursts. Reloads continue in the background. Spare ammunition
+is unlimited for testing.
 
 Six targets award 100 points for a bullseye and 50 for an outer hit.
-They return after two seconds and do not block cars. Shots use a 250 m
-camera ray that ignores the player's own car. Score and ammunition last
+They return after two seconds and do not block cars. Shots ignore the
+player's own car. Score and ammunition last
 until you leave Solo Test. The prototype is local only.
+
+### Adding a weapon
+
+1. Duplicate a profile in `gameplay/shooting/weapons/` and open the new
+   `.tres` in the Inspector. Select the trigger mode, RPM, magazine size,
+   reload duration, damage per pellet, range, spread, zoom and recoil.
+2. Open `gameplay/solo_room/solo_room.tscn`. On **SoloRoom**, append the
+   profile to **Loadout**. Order sets the slots. The wheel reaches every
+   slot, and number keys select the first nine.
+3. Run **Solo Test** and press **F**. Each slot has a separate
+   `WeaponState`, even when multiple slots share the same `WeaponSpec`.
+
+The following extensions are optional. All script paths below are relative
+to `gameplay/shooting/`.
+
+- **View Scene** accepts a Node3D with `weapon_view.gd` and an assigned
+  **Muzzle** Marker3D. For custom animation, extend the view as in
+  `revolver.gd`. An empty slot uses a simple model with the profile accent.
+  **Shot Sound** can replace the temporary sound.
+- **State Script** accepts a subclass of `weapon_state.gd`. Override
+  `set_trigger(pressed)`, `cancel_trigger()`, `reload()` or `advance(delta)`
+  for special rules. Return the number of shots fired from `advance`.
+  Keep per-player state off the shared profile.
+- **Projectile Scene** defaults to instant ray hits. Assign a Node3D scene
+  implementing `launch(direction, spec, exclude, emitter)` to control flight.
+  See `bolt.gd` for swept collisions, range and cleanup. The emitter lives
+  in the room so a shot can land after a weapon switch.
+- Damageable colliders on layers 1 or 3 implement
+  `receive_hit(damage, point, direction) -> int` and return awarded points,
+  or zero for no score. The range targets have one health point by default.
 
 ### Driving
 
@@ -67,6 +111,7 @@ godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
 godot --headless --fixed-fps 60 --script res://tests/shooting_test.gd
+godot --headless --fixed-fps 60 --script res://tests/weapons_test.gd
 ```
 
 The smoke test loads the configured main scene, checks the room buttons,
