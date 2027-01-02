@@ -21,8 +21,11 @@ func _init(hand_side: float) -> void:
     skeleton = model.get_node("Skeleton3D")
     _player = model.get_node("AnimationPlayer")
     if not _skin:
+        var outline := ShaderMaterial.new()
+        outline.shader = preload("res://gameplay/hands/outline.gdshader")
         _skin = ShaderMaterial.new()
         _skin.shader = preload("res://gameplay/hands/skin.gdshader")
+        _skin.next_pass = outline
     var surface := skeleton.get_child(0) as MeshInstance3D
     surface.material_override = _skin
     surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

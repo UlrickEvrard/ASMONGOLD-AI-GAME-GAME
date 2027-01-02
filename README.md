@@ -123,7 +123,9 @@ The left and right GLBs in `gameplay/hands` each contain one skinned mesh,
 a wrist, three joints per digit and five fingertip markers. The local +Y
 axis points along the fingers and +Z faces the back of the hand. Both
 models have a single closed surface from the wrist to all five fingertips.
-One matte skin tone and soft shading keep the fingers readable in motion.
+A soft cel shadow and a thin warm outline separate the fingers without
+adding highlights. Adjust `width_pixels` in `gameplay/hands/outline.gdshader`
+to change the line weight at 720p. It scales up to twice that width.
 
 The embedded clips are `Spread`, `Wheel`, `Can`, `Firearm`, `Trigger`,
 `Point`, `Fist` and `MiddleFinger`. Each runs from the open rest pose to

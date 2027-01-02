@@ -55,8 +55,11 @@ func check_rig(hand: Hand) -> void:
     check(sk.get_bone_count() == 21 and sk.find_bone("Wrist") == 0, hand.name + " rig")
     var mesh := sk.get_child(0) as MeshInstance3D
     var material := mesh.material_override as ShaderMaterial
-    check(mesh.skin.get_bind_count() == 21 and material.shader and not material.next_pass,
-            hand.name + " skinned mesh without outline")
+    check(mesh.skin.get_bind_count() == 21 and material.shader == preload("res://gameplay/hands/skin.gdshader"),
+            hand.name + " matte cel shading")
+    var outline := material.next_pass as ShaderMaterial
+    check(outline and outline.shader == preload("res://gameplay/hands/outline.gdshader")
+            and not outline.next_pass, hand.name + " single silhouette pass")
     check(mesh.mesh.get_surface_count() == 1 and closed_surface(mesh.mesh),
             hand.name + " closed mesh from wrist to fingertips")
     var colors: PackedColorArray = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
