@@ -1,0 +1,114 @@
+extends SceneTree
+
+const Hand := preload("res://gameplay/hands/floating_hand.gd")
+const CanHands := preload("res://gameplay/powerups/can_hands.gd")
+var failures := 0
+
+
+func _initialize() -> void:
+    run.call_deferred()
+
+
+func check(ok: bool, label: String) -> void:
+    print("PASS " if ok else "FAIL ", label)
+    if not ok:
+        failures += 1
+
+
+func tip(hand: Hand, finger: String) -> Vector3:
+    var bone := hand.skeleton.find_bone(finger + "_Tip")
+    return hand.skeleton.get_bone_global_pose(bone).origin
+
+
+func key(code: Key, pressed: bool) -> void:
+    var event := InputEventKey.new()
+    event.physical_keycode = code
+    event.pressed = pressed
+    Input.parse_input_event(event)
+    Input.flush_buffered_events()
+
+
+func tap(code: Key) -> void:
+    key(code, true)
+    key(code, false)
+
+
+func check_rig(hand: Hand) -> void:
+    var sk := hand.skeleton
+    check(sk.get_bone_count() == 21 and sk.find_bone("Wrist") == 0, hand.name + " rig")
+    var mesh := sk.get_child(0) as MeshInstance3D
+    var material := mesh.material_override as ShaderMaterial
+    check(mesh.skin.get_bind_count() == 21 and material.shader and material.next_pass,
+            hand.name + " skinned mesh and ink pass")
+    hand.pose(&"Fist")
+    var closed := tip(hand, "Middle")
+    hand.pose(&"MiddleFinger")
+    check(tip(hand, "Middle").y > closed.y + 0.1 and tip(hand, "Ring").y < 0.085,
+            hand.name + " independent middle finger")
+    hand.pose(&"Firearm")
+    var start := tip(hand, "Index")
+    var stable := tip(hand, "Ring")
+    hand.pose(&"Trigger")
+    check(start.distance_to(tip(hand, "Index")) > 0.01 and stable.is_equal_approx(tip(hand, "Ring")),
+            hand.name + " isolated trigger pull")
+    hand.pose(&"Wheel")
+
+
+func run() -> void:
+    change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
+    await scene_changed
+    for i in 10:
+        await process_frame
+    var camera = current_scene.passenger
+    var hands = camera.hands
+    check(hands.is_visible_in_tree() and not camera.weapon.visible, "only driving hands at spawn")
+    check_rig(hands.left)
+    check_rig(hands.right)
+    var wheel = current_scene.vehicles.rig.steering_wheel
+    var rest: Transform3D = hands.right.transform
+    wheel.rotation.z = 0.6
+    hands.update_driver(wheel, false, 0.0)
+    check(hands.right.position.distance_to(rest.origin) > 0.07, "hand follows steering")
+    wheel.rotation.z = 0
+    key(KEY_G, true)
+    for i in 22:
+        await process_frame
+    check(hands.gesture > 0.99 and tip(hands.right, "Middle").y > 0.17, "G raises the right hand")
+    key(KEY_G, false)
+    for i in 22:
+        await process_frame
+    check(hands.right.transform.is_equal_approx(rest), "release regrips the rim")
+    tap(KEY_F)
+    check(not hands.visible and camera.weapon.trigger_hand.is_visible_in_tree(), "switch to revolver")
+    var gun = camera.weapon
+    var index: Vector3 = gun.to_local(gun.trigger_hand.to_global(tip(gun.trigger_hand, "Index")))
+    check(index.distance_to(Vector3(0, -0.034, -0.066)) < 0.01, "index reaches the trigger")
+    gun.fire()
+    gun.animate(0, false, 0)
+    check(tip(gun.trigger_hand, "Index").y < 0.14, "shot curls the index")
+    tap(KEY_2)
+    check(camera.weapon.get_node("LeftHand").is_visible_in_tree() and not gun.is_visible_in_tree(),
+            "two-handed weapon uses support hand")
+    tap(KEY_F)
+    for i in 2:
+        await process_frame
+    camera.set_drinking(true)
+    check(not hands.visible and not camera.weapon.visible, "drinks hide both previous grips")
+    for side in [-1.0, 1.0]:
+        var pair := CanHands.new()
+        current_scene.add_child(pair)
+        pair.build(side)
+        var ring := Vector3(0, 0.075, -0.016)
+        pair.pose(Transform3D.IDENTITY, 0.5, 2.55, ring)
+        var contact := pair.opener.transform * tip(pair.opener, "Index")
+        check(pair.palm.side == side and contact.distance_to(ring) < 0.008, "tab contact %d" % side)
+        pair.pose(Transform3D.IDENTITY, 2.7, 2.55, ring)
+        check(tip(pair.palm, "Index").y > 0.15 and not pair.opener.visible, "release %d" % side)
+        pair.free()
+    camera.set_drinking(false)
+    tap(KEY_B)
+    check(not hands.visible, "chase hides driving hands")
+    tap(KEY_ESCAPE)
+    for i in 20:
+        await process_frame
+    quit(1 if failures else 0)

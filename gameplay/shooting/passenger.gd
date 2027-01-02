@@ -1,5 +1,6 @@
 extends Camera3D
 
+const DrivingHands := preload("res://gameplay/hands/driving_hands.gd")
 const Target := preload("res://gameplay/shooting/target.gd")
 const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
 const State := preload("res://gameplay/shooting/weapon_state.gd")
@@ -18,6 +19,7 @@ var armed: bool:
     get: return active and seat != Mount.Seat.DRIVER
 var car: RigidBody3D
 var chase: Camera3D
+var hands := DrivingHands.new()
 var emitter := Emitter.new()
 var slots: Array[State] = []
 var _views: Array[View] = []
@@ -46,6 +48,7 @@ var previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
 func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: Array[Spec]) -> void:
     car = vehicle
     chase = outside
+    add_child(hands)
     near = 0.025
     far = 1400
     vehicles = car.get_node("Vehicles")
@@ -107,6 +110,7 @@ func set_drinking(enabled: bool) -> void:
     cancel_fire_and_aim()
     vehicles.set_interior(active or enabled)
     set_process_unhandled_input(not enabled)
+    hands.update_driver(null, false, 0.0)
     overlay.visible = armed and not enabled
     if weapon:
         weapon.visible = armed and not enabled
@@ -130,6 +134,7 @@ func _change_view(inside: bool, target: int) -> void:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     if target == Mount.Seat.DRIVER:
         driver_inside = inside
+    hands.update_driver(null, false, 0.0)
     active = inside
     vehicles.set_interior(inside)
     cancel_fire_and_aim()
@@ -227,6 +232,8 @@ func _process(delta: float) -> void:
     if active:
         _follow_car()
         if not armed:
+            if is_processing_unhandled_input():
+                hands.update_driver(vehicles.rig.steering_wheel, Input.is_physical_key_pressed(KEY_G), delta)
             return
         fov = move_toward(fov, state.spec.aim_fov if aiming else 76.0, delta * 190)
         weapon.animate(delta, aiming, reload_left / state.spec.reload_seconds)

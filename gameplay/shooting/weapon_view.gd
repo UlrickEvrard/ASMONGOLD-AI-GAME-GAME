@@ -1,10 +1,12 @@
 extends Node3D
 
 # Override _build_model(), fire() or animate() in a custom view scene.
+const Hand := preload("res://gameplay/hands/floating_hand.gd")
 const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
 ## Assign a marker in a hand-built scene to replace the procedural placeholder.
 @export var muzzle: Marker3D
 
+var trigger_hand: Hand
 var spec: Spec
 var flash := OmniLight3D.new()
 var sound := AudioStreamPlayer.new()
@@ -43,6 +45,20 @@ func _build_model() -> void:
     _box(self, Vector3(0, 0.066, -0.05), Vector3(0.07, 0.012, 0.17), dark)
     _box(self, Vector3(0, 0.066, -0.42), Vector3(0.012, 0.035, 0.02), spec.accent)
     flash.position = Vector3(0, 0.025, -0.50)
+    _attach_grip(Vector3(0, -0.085, 0.026), 0.043, -0.30)
+    var support := Hand.new(-1.0)
+    add_child(support)
+    support.pose(&"Can")
+    var mount := Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(0, -0.097, -0.14))
+    support.transform = mount * support.grip_transform(Vector3.ZERO, 0.046, 0.056)
+
+
+func _attach_grip(center: Vector3, depth: float, tilt: float) -> void:
+    trigger_hand = Hand.new(1.0)
+    add_child(trigger_hand)
+    var grip := trigger_hand.grip_transform(Vector3.ZERO, depth, 0.063)
+    trigger_hand.transform = Transform3D(Basis(Vector3.RIGHT, tilt), center) * grip
+    trigger_hand.pose(&"Firearm")
 
 
 func _box(parent: Node, center: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
@@ -79,6 +95,8 @@ func stop() -> void:
 
 func animate(delta: float, aiming: bool, reload_fraction: float) -> void:
     kick = move_toward(kick, 0, delta * 6)
+    if trigger_hand:
+        trigger_hand.pose(&"Trigger", kick, &"Firearm")
     var rest := Vector3(0, -0.115, -0.26) if aiming else Vector3(0.145, -0.154, -0.29)
     var dip := sin(PI * reload_fraction)
     position = rest + Vector3(0, -0.18 * dip, 0.055 * kick)

@@ -5,6 +5,7 @@ var _selector := 3.0
 
 
 func _ready() -> void:
+    steering_wheel = $Interior/Controls/ColumnTilt/SteeringWheel
     var paint := ShaderMaterial.new()
     paint.shader = preload("res://gameplay/vehicle/models/72/Cel.gdshader")
     # The GLB stores its palette in COLOR_0, with a white base material.
@@ -37,7 +38,7 @@ func set_interior(enabled: bool) -> void:
 
 func _physics_process(delta: float) -> void:
     super(delta)
-    $Interior/Controls/ColumnTilt/SteeringWheel.rotation.z = -car.steering_angle * 7.5
+    steering_wheel.rotation.z = -car.steering_angle * 7.5
     var speed := clampf(car.speed_kmh() / 300.0, 0.0, 1.0)
     $Interior/Instruments/Needle_Speed.rotation.z = deg_to_rad(264.0 * (0.5 - speed))
     $Interior/Instruments/Needle_RPM.rotation.z = deg_to_rad(264.0 * (0.5 - gauges.rpm / 8000.0))

@@ -5,6 +5,7 @@ const SLOTS := ["Driver", "Passenger", "RearLeft", "RearRight"]
 @export var display_name := "Coupe"
 @export var hull_size := Vector3(1.95, 1.12, 4.4)
 @export_range(-35, 0, 0.1) var driver_pitch_degrees := 0.0
+var steering_wheel: Node3D
 var gauges := Gauges.new()
 var seats: Array[Node3D] = []
 var views: Array[Node3D] = []

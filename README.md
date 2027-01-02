@@ -22,6 +22,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | Space | Space | Steer and slide with minimal braking for 2 s. Keep holding to ramp up braking over the next 1.5 s. Use S for immediate braking. |
 | H | H | Hold the horn |
 | E | E | Open or close the energy drink selector |
+| G | G | Hold for the middle-finger gesture in the 72 cockpit, release to regrip |
 | V | V | Change vehicle when stopped in a clear area |
 | B | B | Toggle driver cockpit and chase view |
 | C | C | Cycle cockpit seats (driver, front right, rear left, rear right) |
@@ -116,6 +117,23 @@ To add a vehicle, append a PackedScene to **Car > Vehicles > Catalog** in
   `seat_of` and `leave`. Occupied seats reject other players. Network
   synchronization is pending.
 
+### Floating hands
+
+The left and right GLBs in `gameplay/hands` each contain one skinned mesh,
+a wrist, three joints per digit and five fingertip markers. The local +Y
+axis points along the fingers and +Z faces the back of the hand. Both
+models include painted vertex colors. The Godot materials add cel shading
+and a silhouette outline.
+
+The embedded clips are `Spread`, `Wheel`, `Can`, `Firearm`, `Trigger`,
+`Point`, `Fist` and `MiddleFinger`. Each runs from the open rest pose to
+its final pose over one second. In Godot, use `pose(target, weight, source)`
+to blend between final poses, or animate individual joints via Skeleton3D.
+The driver uses the steering wheel pivot of the active rig. Can opening
+uses the opposite index fingertip and firing moves the trigger finger.
+New weapon views can call `_attach_grip(center, depth, tilt)` in weapon
+space, using metres and radians.
+
 ### Driving
 
 For donuts, hold throttle, full left or right steering and Space together.
@@ -179,6 +197,7 @@ godot --headless --quit-after 5
 godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/vehicles_test.gd
 godot --headless --fixed-fps 60 --script res://tests/cockpit_test.gd
+godot --headless --fixed-fps 60 --script res://tests/hands_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd
