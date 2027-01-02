@@ -9,8 +9,5 @@ void fragment() {
     vec3 rgb = OUTPUT_IS_SRGB ? srgb : base;
     float key = dot(normalize(NORMAL), normalize(vec3(-0.42, 0.74, 0.52)));
     vec3 shade = key < -0.08 ? vec3(0.82, 0.62, 0.77) : vec3(1.0);
-    if (key >= 0.42) {
-        shade = vec3(1.04);
-    }
-    ALBEDO = srgb.b > 0.64 ? rgb : rgb * (OUTPUT_IS_SRGB ? shade : shade * shade);
+    ALBEDO = rgb * (OUTPUT_IS_SRGB ? shade : shade * shade);
 }
