@@ -55,7 +55,7 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: A
     chase = outside
     add_child(hands)
     near = 0.025
-    far = 1400
+    far = chase.far
     vehicles = car.get_node("Vehicles")
     vehicles.take_seat(LOCAL_PLAYER, Mount.Seat.DRIVER)
     set_cull_mask_value(2, false)

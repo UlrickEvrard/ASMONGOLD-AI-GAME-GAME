@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://gameplay/solo_room/solo_room.gd" id="1_room"]
 
@@ -14,9 +14,32 @@
 
 [ext_resource type="Script" path="res://gameplay/powerups/solo_drinks.gd" id="10_drinks"]
 
-[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
-albedo_color = Color(0.23, 0.25, 0.28, 1)
-roughness = 1.0
+[ext_resource type="Shader" path="res://gameplay/solo_room/desert/sand.gdshader" id="11_sand"]
+[ext_resource type="PackedScene" path="res://gameplay/solo_room/desert/west_texas.glb" id="12_terrain"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Daylight"]
+sky_top_color = Color(0.08, 0.425, 0.895, 1)
+sky_horizon_color = Color(0.72, 0.918, 0.99, 1)
+sky_curve = 0.24
+ground_bottom_color = Color(0.79, 0.47, 0.31, 1)
+ground_horizon_color = Color(0.99, 0.83, 0.58, 1)
+sun_angle_max = 8.0
+sun_curve = 0.10
+
+[sub_resource type="Sky" id="BlueSky"]
+sky_material = SubResource("Daylight")
+radiance_size = 1
+
+[sub_resource type="Environment" id="DesertDay"]
+background_mode = 2
+sky = SubResource("BlueSky")
+ambient_light_source = 2
+ambient_light_color = Color(0.87, 0.9, 1, 1)
+ambient_light_energy = 0.34
+reflected_light_source = 1
+
+[sub_resource type="ShaderMaterial" id="GroundMaterial"]
+shader = ExtResource("11_sand")
 
 [sub_resource type="BoxMesh" id="GroundMesh"]
 material = SubResource("GroundMaterial")
@@ -28,6 +51,11 @@ size = Vector3(1200, 1, 1200)
 [node name="SoloRoom" type="Node3D"]
 script = ExtResource("1_room")
 loadout = Array[ExtResource("4_spec")]([ExtResource("5_revolver"), ExtResource("6_automatic"), ExtResource("7_burst"), ExtResource("8_scatter"), ExtResource("9_launcher")])
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("DesertDay")
+
+[node name="WestTexas" parent="." instance=ExtResource("12_terrain")]
 
 [node name="Ground" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.5, 0)
@@ -45,7 +73,7 @@ position = Vector3(0, 1, 0)
 position = Vector3(0, 3, 8)
 rotation_degrees = Vector3(-12, 0, 0)
 current = true
-far = 1400.0
+far = 2700.0
 script = ExtResource("3_camera")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]

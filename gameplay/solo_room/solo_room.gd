@@ -20,7 +20,7 @@ var switch_warning := 0.0
 
 func _ready() -> void:
     %BackToMenu.pressed.connect(_return_to_menu)
-    _build_pad()
+    _build_perimeter()
     car.add_child(passenger)
     $Drinks.selector_opened.connect(passenger.cancel_fire_and_aim)
     $Drinks.drink_started.connect(_start_drink)
@@ -99,35 +99,14 @@ func _return_to_menu() -> void:
         push_error("Could not return to the main menu.")
 
 
-func _build_pad() -> void:
-    # A single batch of painted lines gives a sense of motion on flat asphalt.
-    var lines := MultiMeshInstance3D.new()
-    var stripe := BoxMesh.new()
-    stripe.size = Vector3(0.13, 0.005, 1200)
-    var paint := StandardMaterial3D.new()
-    paint.albedo_color = Color(0.56, 0.58, 0.6)
-    stripe.material = paint
-    var batch := MultiMesh.new()
-    batch.transform_format = MultiMesh.TRANSFORM_3D
-    batch.mesh = stripe
-    batch.instance_count = 120
-    for i in 60:
-        var distance := -590.0 + i * 20
-        batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(distance, 0, 0)))
-        batch.set_instance_transform(i + 60, Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.001, distance)))
-    lines.multimesh = batch
-    add_child(lines)
-
+func _build_perimeter() -> void:
+    # Keep the original box collisions under the horizon model's sandy rim.
     for direction in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-        var wall := CSGBox3D.new()
-        wall.size = Vector3(1, 1.5, 1200) if direction.x else Vector3(1200, 1.5, 1)
-        wall.position = direction * 599.5 + Vector3.UP * 0.75
-        # A solid box avoids catching the longer nose on a triangle edge.
         var barrier := StaticBody3D.new()
+        barrier.position = direction * 599.5 + Vector3.UP * 0.75
         var collision := CollisionShape3D.new()
         var box := BoxShape3D.new()
-        box.size = wall.size
+        box.size = Vector3(1, 1.5, 1200) if direction.x else Vector3(1200, 1.5, 1)
         collision.shape = box
         barrier.add_child(collision)
-        wall.add_child(barrier)
-        add_child(wall)
+        add_child(barrier)

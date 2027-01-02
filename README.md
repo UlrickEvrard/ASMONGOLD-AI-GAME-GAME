@@ -9,8 +9,9 @@ messages. Solo Test opens an offline test scene without waiting for other player
 1. Open Godot 4.7.2 (standard edition) and import `project.godot` from the repository root.
 2. Press **F5** to launch the project using the Compatibility renderer.
 3. Choose **Create Room** or **Join Room** and check the message below the buttons.
-4. Choose **Solo Test** to enter a local 3D test pad. Use **Back to Menu** or
-   Escape to return. The pad is a 1.2 km square with lines every 20 m.
+4. Choose **Solo Test** to enter a 1.2 km square of flat desert sand.
+   The distant sandstone mesas are scenery outside the driving area.
+   Use **Back to Menu** or Escape to return.
 
 ## Solo controls
 
