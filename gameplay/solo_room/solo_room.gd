@@ -1,6 +1,7 @@
 extends Node3D
 
 const MENU_PATH := "res://ui/main_menu/main_menu.tscn"
+const Gesture := preload("res://gameplay/hands/hand_gesture.gd")
 const Passenger := preload("res://gameplay/shooting/passenger.gd")
 const DrinkSequence := preload("res://gameplay/powerups/drink_sequence.gd")
 const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
@@ -10,6 +11,7 @@ var switch_requested := false
 var switch_warning := 0.0
 @onready var vehicles := $Car/Vehicles
 
+@export var gestures: Array[Gesture] = [preload("res://gameplay/hands/middle_finger.tres")]
 @export var loadout: Array[Spec]
 @onready var passenger := Passenger.new()
 
@@ -22,6 +24,7 @@ func _ready() -> void:
     car.add_child(passenger)
     $Drinks.selector_opened.connect(passenger.cancel_fire_and_aim)
     $Drinks.drink_started.connect(_start_drink)
+    passenger.gestures = gestures
     passenger.setup(car, $Camera3D, $HUD, loadout)
     passenger.emitter.hit_scored.connect(_score_hit)
 
@@ -29,9 +32,12 @@ func _ready() -> void:
 func _start_drink(scene: PackedScene) -> void:
     var sequence := DrinkSequence.new()
     passenger.set_drinking(true)
-    sequence.rest_pitch = passenger.rest_pitch
+    # In chase view the driver still drinks at the seat, without switching cameras.
+    var anchor: Node3D = passenger if passenger.active else vehicles.rig.views[passenger.seat]
+    sequence.name = "DrinkSequence"
+    anchor.add_child(sequence)
     sequence.finished.connect(_finish_drink, CONNECT_ONE_SHOT)
-    sequence.start(car, passenger.seat_side, vehicles.rig.views[passenger.seat].global_position, scene)
+    sequence.start(car, passenger.seat_side, scene)
 
 
 func _finish_drink() -> void:
@@ -65,6 +71,8 @@ func _physics_process(delta: float) -> void:
             roundi(car.speed_kmh()), gear, roundi(gauges.rpm / 10.0) * 10]
     if $Drinks.drinking:
         $HUD/Panel/Status.text = "Drinking   /   Steering available"
+    elif passenger.hands.current:
+        $HUD/Panel/Status.text = "Release to finish gesture"
     elif passenger.active and not passenger.armed:
         $HUD/Panel/Status.text = "B  Chase   /   F  Shoot   /   R  Reset"
     else:

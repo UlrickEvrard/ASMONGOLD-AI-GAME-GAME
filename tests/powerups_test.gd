@@ -78,33 +78,57 @@ func panel_visible(panel: Label) -> bool:
         and is_equal_approx(viewport.end.x - rect.end.x, 24.0)
 
 
+func look(gun, yaw: float, pitch: float) -> void:
+    var motion := InputEventMouseMotion.new()
+    motion.screen_relative = Vector2(gun.yaw - yaw, gun.pitch - pitch) / gun.sensitivity
+    root.push_input(motion)
+    await process_frame
+    await process_frame
+
+
 func drink_giga(side: int) -> void:
     var bar = current_scene.get_node("Drinks")
     var gun = current_scene.passenger
     var car = current_scene.car
-    var previous := root.get_camera_3d()
-    var ammo: int = gun.rounds
-    if gun.active:
-        gun.yaw = 0.7
-        gun.pitch = -0.2
-    click(MOUSE_BUTTON_LEFT)
     var camera := root.get_camera_3d()
-    var sequence = camera.get_parent()
-    check(camera != previous and not gun.weapon.visible and not bar.preview.visible, "drink takes camera")
+    var ammo: int = gun.rounds
+    var previous_reward: int = bar.effects.reward(100)
+    # Start looking away from the throwing window. Opening the can must not reset either axis.
+    await look(gun, side * 1.35, -0.2)
+    var initial: Basis = gun.basis
+    click(MOUSE_BUTTON_LEFT)
+    var sequence = gun.get_node("DrinkSequence")
+    check(root.get_camera_3d() == camera and not gun.weapon.visible and not bar.preview.visible
+            and not gun.hands.visible, "drink keeps the seat camera and replaces previous grips")
     click(MOUSE_BUTTON_LEFT)
     tap(KEY_E)
     tap(KEY_4)
+    tap(KEY_C)
+    tap(KEY_G)
     for tick in 40:
         await physics_frame
+    check(gun.basis.is_equal_approx(initial) and root.get_camera_3d() == camera and not gun.hands.current,
+            "opening the can preserves the view and blocks seat changes and gestures")
+    var heading := side * deg_to_rad(120.0) if gun.seat < 2 else -side * 1.5
+    var elevation := 0.7 if gun.seat < 2 else -0.42
+    await look(gun, heading, elevation)
+    var expected := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, gun.rest_pitch + elevation)
+    check(gun.basis.is_equal_approx(expected), "mouse look works during the animation")
     var model = sequence.model
     check(model.find_child("Tab", true, false).rotation.x > 0.1, "original tab opens")
     for tick in 60:
         await physics_frame
     var sip = model.find_child("SipPoint", true, false)
     check(sip.global_position.distance_to(camera.global_position) < 0.10, "opening reaches mouth")
-    check(bar.effects.reward(100) == 100 and not bar.choosing, "no early bonus or repeated consumption")
+    check(bar.effects.reward(100) == previous_reward and not bar.choosing, "no early bonus or repeated consumption")
+    var clears_face := true
     for tick in 55:
         await physics_frame
+        if sequence.elapsed > 2.22:
+            clears_face = clears_face and sequence.grip.position.length() > 0.12
+        if not gun.basis.is_equal_approx(expected) or root.get_camera_3d() != camera:
+            clears_face = false
+    check(clears_face, "can swings clear of the face without moving the camera")
     var empty = model.get_parent()
     check(empty is RigidBody3D and empty.get_parent() == current_scene, "can enters world physics")
     check(car.to_local(empty.global_position).x * side > 1.0, "can clears the correct window")
@@ -114,23 +138,12 @@ func drink_giga(side: int) -> void:
                 "driver keeps accelerating and thrown can inherits vehicle speed")
     check(relative.dot(car.global_basis.x) * side > 3.0 and empty.angular_velocity.length() > 1,
             "can flies outward and spins")
-    for tick in 10:
+    var stable := true
+    for tick in 35:
         await physics_frame
-    check(-side * camera.rotation.y > 1.0, "look follows the throw")
-    for tick in 11:
-        await physics_frame
-    var angle: float = -side * camera.rotation.y
-    check(angle > 0.25 and angle < 0.85, "look eases back through an intermediate angle")
-    for tick in 11:
-        await physics_frame
-    check(camera.rotation.distance_to(Vector3.RIGHT * gun.rest_pitch) < 0.01, "look settles forward before camera handoff")
-    for tick in 5:
-        await physics_frame
-    if gun.active:
-        var forward: Vector3 = car.global_basis * Basis(Vector3.RIGHT, gun.rest_pitch).z
-        check(gun.global_basis.z.dot(forward) > 0.999, "camera holds the forward seat angle")
-    check(root.get_camera_3d() == previous and gun.rounds == ammo and gun.weapon.visible == gun.armed,
-            "original view and weapon restored")
+        stable = stable and root.get_camera_3d() == camera and gun.basis.is_equal_approx(expected)
+    check(stable, "throw and recovery never turn the view toward the window or the road")
+    check(gun.rounds == ammo and gun.weapon.visible == gun.armed, "weapon restored without firing")
     check(not bar.drinking and bar.effects.remaining(GIGA.id) > 14.8, "full bonus starts after drinking")
 
 
@@ -144,6 +157,7 @@ func test_score_bonus() -> void:
     check(gun.score == 100, "normal bullseye before drinking")
     tap(KEY_E)
     await drink_giga(1)
+    await look(gun, 0.0, 0.0)
     check(gun.score == 100 and "Score   ×2" in bar.panel.text, "bonus leaves earned points intact")
     click(MOUSE_BUTTON_LEFT)
     for tick in 3:
@@ -257,6 +271,29 @@ func run() -> void:
     check(not bar.choosing and not gun.aiming, "cancel drink without aiming")
     click(MOUSE_BUTTON_WHEEL_DOWN)
     check(gun.slot == 2, "wheel returns to weapon selection")
+    tap(KEY_C)
+    var gesture := InputEventKey.new()
+    gesture.physical_keycode = KEY_G
+    gesture.pressed = true
+    root.push_input(gesture)
+    for tick in 20:
+        await process_frame
+    check(gun.seat == 3 and gun.hands.visible, "rear right passenger starts with a gesture")
+    tap(KEY_E)
+    await drink_giga(1)
+    gesture.pressed = false
+    root.push_input(gesture)
+    check(not gun.hands.current and gun.weapon.visible, "drinking cancels a held gesture")
+    tap(KEY_B)
+    var chase := root.get_camera_3d()
+    tap(KEY_E)
+    click(MOUSE_BUTTON_LEFT)
+    var stayed_outside := true
+    for tick in 192:
+        await physics_frame
+        stayed_outside = stayed_outside and root.get_camera_3d() == chase
+    check(stayed_outside and chase != gun and not bar.drinking and bar.effects.remaining(GIGA.id) > 14.8,
+            "drinking in chase view keeps the outside camera")
     tap(KEY_ESCAPE)
     # Give the real-time audio mixer time to retire the automatic shots.
     var deadline := Time.get_ticks_msec() + 200

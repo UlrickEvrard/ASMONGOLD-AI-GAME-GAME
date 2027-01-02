@@ -93,7 +93,7 @@ func check_moving_gesture(camera, wheel: Node3D) -> void:
     for side in [-1, 1]:
         for steering in [-1.0, 0.0, 1.0]:
             wheel.rotation.z = steering
-            hands.update_driver(wheel, false, 0.0)
+            hands.update_pose(wheel, 0.0)
             var grip: Transform3D = hands.right.transform
             for frame in 41:
                 var last: Quaternion = hands.right.basis.get_rotation_quaternion()
@@ -101,12 +101,88 @@ func check_moving_gesture(camera, wheel: Node3D) -> void:
                 camera.yaw = side * PI * 0.5 * t
                 camera.pitch = -camera.rest_pitch * t
                 camera._follow_car()
-                hands.update_driver(wheel, frame <= 20, 1.0 / 60.0)
+                if frame == 0:
+                    hands.begin(camera.gestures[0])
+                elif frame == 21:
+                    hands.release(KEY_G)
+                hands.update_pose(wheel, 1.0 / 60.0)
                 max_step = maxf(max_step, last.angle_to(hands.right.basis.get_rotation_quaternion()))
             regripped = regripped and grip.is_equal_approx(hands.right.transform)
     check(max_step < deg_to_rad(30.0), "turning toward either window during the gesture never flips the wrist")
     check(regripped, "release follows the current steering angle")
     wheel.rotation.z = 0.0
+
+
+func check_passengers(camera) -> void:
+    var hands = camera.hands
+    for seat in [1, 2, 3]:
+        tap(KEY_C)
+        var weapon = camera.weapon
+        var ammo: int = camera.rounds
+        key(KEY_G, true)
+        for i in 20:
+            await process_frame
+        check(camera.seat == seat and hands.right.is_visible_in_tree() and not hands.left.visible
+                and tip(hands.right, "Middle").y > 0.17, "passenger %d raises the middle finger" % seat)
+        await look_at_angle(camera, -camera.seat_side * 1.5, 0.25)
+        var local_hand: Transform3D = camera.global_transform.affine_inverse() * hands.right.global_transform
+        check(local_hand.is_equal_approx(camera.gestures[0].view_transform),
+                "passenger %d gesture follows the gaze" % seat)
+        var press := InputEventMouseButton.new()
+        for button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_DOWN]:
+            press.button_index = button
+            press.pressed = true
+            root.push_input(press)
+            press.pressed = false
+            root.push_input(press)
+        tap(KEY_2)
+        await physics_frame
+        await physics_frame
+        check(not weapon.visible and not camera.overlay.visible and not camera.aiming
+                and camera.rounds == ammo and camera.weapon == weapon and hands.current != null,
+                "passenger %d cannot shoot, aim or switch while gesturing" % seat)
+        key(KEY_G, false)
+        for i in 20:
+            await process_frame
+        check(weapon.visible and camera.overlay.visible and not hands.visible and camera.rounds == ammo,
+                "passenger %d gets the same weapon back" % seat)
+    tap(KEY_C)
+
+
+func check_extra_gesture(camera) -> void:
+    var custom := preload("res://gameplay/hands/hand_gesture.gd").new()
+    custom.physical_key = KEY_T
+    custom.pose = &"Point"
+    custom.transition_seconds = 0.1
+    camera.gestures.append(custom)
+    tap(KEY_F)
+    tap(KEY_2)
+    var held := InputEventMouseButton.new()
+    held.button_index = MOUSE_BUTTON_LEFT
+    held.pressed = true
+    root.push_input(held)
+    for i in 8:
+        await physics_frame
+    var ammo: int = camera.rounds
+    key(KEY_T, true)
+    for i in 10:
+        await process_frame
+    var hand = camera.hands.right
+    check(camera.hands.current == custom and tip(hand, "Index").y > 0.15 and tip(hand, "Middle").y < 0.1,
+            "a second binding raises the configured finger at its own speed")
+    key(KEY_T, false)
+    for i in 20:
+        await process_frame
+    check(ammo < 30 and camera.rounds == ammo and camera.weapon.visible,
+            "automatic fire stops and stays stopped after the gesture")
+    held.pressed = false
+    root.push_input(held)
+    key(KEY_G, true)
+    await process_frame
+    tap(KEY_F)
+    key(KEY_G, false)
+    camera.gestures.pop_back()
+    check(not camera.hands.current and not camera.weapon.visible, "seat change clears a held gesture")
 
 
 func run() -> void:
@@ -122,7 +198,7 @@ func run() -> void:
     var wheel = current_scene.vehicles.rig.steering_wheel
     var rest: Transform3D = hands.right.transform
     wheel.rotation.z = 0.6
-    hands.update_driver(wheel, false, 0.0)
+    hands.update_pose(wheel, 0.0)
     check(hands.right.position.distance_to(rest.origin) > 0.07, "hand follows steering")
     wheel.rotation.z = 0
     key(KEY_G, true)
@@ -152,6 +228,7 @@ func run() -> void:
     check(hands.right.transform.is_equal_approx(rest), "release regrips the rim")
     check_moving_gesture(camera, wheel)
     await look_at_angle(camera, 0.0, 0.0)
+    await check_passengers(camera)
     tap(KEY_F)
     check(not hands.visible and camera.weapon.trigger_hand.is_visible_in_tree(), "switch to revolver")
     var gun = camera.weapon
@@ -166,6 +243,7 @@ func run() -> void:
     tap(KEY_F)
     for i in 2:
         await process_frame
+    await check_extra_gesture(camera)
     camera.set_drinking(true)
     check(not hands.visible and not camera.weapon.visible, "drinks hide both previous grips")
     for side in [-1.0, 1.0]:
@@ -180,6 +258,15 @@ func run() -> void:
         check(tip(pair.palm, "Index").y > 0.15 and not pair.opener.visible, "release %d" % side)
         pair.free()
     camera.set_drinking(false)
+    tap(KEY_V)
+    for i in 3:
+        await physics_frame
+    key(KEY_G, true)
+    for i in 20:
+        await process_frame
+    check(not current_scene.vehicles.rig.steering_wheel and hands.right.is_visible_in_tree()
+            and not hands.left.visible, "driver can gesture in a car without an animated wheel")
+    key(KEY_G, false)
     tap(KEY_B)
     check(not hands.visible, "chase hides driving hands")
     tap(KEY_ESCAPE)

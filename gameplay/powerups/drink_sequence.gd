@@ -5,17 +5,13 @@ signal finished
 const Hands := preload("res://gameplay/powerups/can_hands.gd")
 const CENTER := Vector3.UP * 0.073
 const RELEASE := 2.55
-const RETURN_START := RELEASE + 0.22
-const RETURN_DURATION := 0.32
 const END := 3.15
 
-var camera := Camera3D.new()
 var hands := Hands.new()
 var grip := Node3D.new()
 var model: Node3D
 var car: RigidBody3D
 var side: float
-var rest_pitch := 0.0
 var sip_point: Vector3
 var elapsed := 0.0
 var released := false
@@ -24,16 +20,9 @@ var _tab: Node3D
 var _player: AnimationPlayer
 
 
-func start(vehicle: RigidBody3D, seat_side: float, eye: Vector3, scene: PackedScene) -> void:
+func start(vehicle: RigidBody3D, seat_side: float, scene: PackedScene) -> void:
     car = vehicle
     side = seat_side
-    car.add_child(self)
-    global_position = eye
-    add_child(camera)
-    camera.near = 0.015
-    camera.fov = 68
-    camera.set_cull_mask_value(2, false)
-    camera.make_current()
     add_child(grip)
     model = scene.instantiate()
     grip.add_child(model)
@@ -71,19 +60,26 @@ func _pose(t: float) -> void:
     var center := Vector3(0.17 * side, -0.36, -0.25).lerp(rest, raise_can)
     # Pivot the can around its drinking opening as it reaches the mouth.
     center = center.lerp(Vector3(0, -0.052, -0.064) - orientation * sip_point, sip)
-    center = center.lerp(Vector3(side * 0.73, 0.045, -0.30), swing)
+    if swing > 0.0:
+        center = _throw_path(center, swing)
     grip.transform = Transform3D(orientation, center)
     var ring := grip.position + grip.basis.y * CENTER.y
     if _tab and not released:
         ring = to_local(_tab.to_global(Vector3(0, 0, -0.015)))
     hands.pose(grip.transform, t, RELEASE, ring)
-    # Follow the toss briefly, then settle facing forward before handing back control.
-    var recenter := smoothstep(RETURN_START, RETURN_START + RETURN_DURATION, t)
-    camera.rotation.y = -side * 1.13 * smoothstep(2.21, 2.62, t) * (1.0 - recenter)
-    camera.rotation.x = 0.10 * sip - 0.17 * smoothstep(2.7, END, t) * (1.0 - recenter)
-    camera.rotation.x += rest_pitch * (1.0 - raise_can + recenter)
-    var framing := 75.8 if rest_pitch != 0.0 else 76.0
-    camera.fov = lerpf(68.0, framing, maxf(1.0 - raise_can, recenter))
+
+
+func _throw_path(center: Vector3, swing: float) -> Vector3:
+    # Only the throw has a destination in car space. The sip follows the eyes.
+    var view_to_car := car.global_basis.inverse() * global_basis
+    var window := Vector3(side * 0.73, 0.045, -0.30)
+    # When looking away, lower the can under the chin before reaching across.
+    # Measure yaw independently of pitch so looking up cannot pull it through the face.
+    var horizontal_back := view_to_car.x.cross(Vector3.UP)
+    var away := smoothstep(0.0, 0.45, horizontal_back.dot(window))
+    var tuck := away * smoothstep(0.0, 0.18, swing)
+    var start := (view_to_car * center).slerp(Vector3.DOWN * 0.26, tuck)
+    return view_to_car.inverse() * start.lerp(window, swing)
 
 
 func _throw_can() -> void:

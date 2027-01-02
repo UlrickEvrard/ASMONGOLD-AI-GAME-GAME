@@ -50,6 +50,10 @@ func _rotations(clip: StringName) -> Array[Quaternion]:
     return rotations
 
 
+func has_pose(clip: StringName) -> bool:
+    return clip == &"Open" or _player.has_animation(clip)
+
+
 func pose(target: StringName, weight := 1.0, source: StringName = &"Open") -> void:
     if _from == source and _to == target and _weight == weight:
         return

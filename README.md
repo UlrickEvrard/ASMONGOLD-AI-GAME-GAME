@@ -22,7 +22,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | Space | Space | Steer and slide with minimal braking for 2 s. Keep holding to ramp up braking over the next 1.5 s. Use S for immediate braking. |
 | H | H | Hold the horn |
 | E | E | Open or close the energy drink selector |
-| G | G | Hold for the middle-finger gesture in the 72 cockpit. Look toward either window to aim it. Release to regrip. |
+| G | G | Hold to raise the middle finger in any first-person seat. Look around to aim it. Release to return to the wheel or weapon. |
 | V | V | Change vehicle when stopped in a clear area |
 | B | B | Toggle driver cockpit and chase view |
 | C | C | Cycle cockpit seats (driver, front right, rear left, rear right) |
@@ -136,6 +136,14 @@ uses the opposite index fingertip and firing moves the trigger finger.
 New weapon views can call `_attach_grip(center, depth, tilt)` in weapon
 space, using metres and radians.
 
+The same gestures work from all four seats. The driver keeps the left hand
+on the wheel. Passengers lower their weapon and release the trigger. They
+recover the same weapon when the hand comes down, with no automatic shot.
+To add a held gesture, duplicate `gameplay/hands/middle_finger.tres`, choose
+an unused physical key and a pose such as `Point`, then add the resource to
+**SoloRoom → Gestures** in the Inspector. Each gesture has a camera-relative
+wrist transform and its own transition time.
+
 ### Driving
 
 For donuts, hold throttle, full left or right steering and Space together.
@@ -159,14 +167,14 @@ aiming. While it is open, scrolling and clicking control drinks instead of
 weapons. Stock is unlimited for testing.
 
 GIGA STONK is selected on first opening. Left-click its preview to open
-the tab, drink and throw the empty can in first person. You can keep
-driving during the sequence. Your camera and weapon return before the
-15-second bonus starts. TURBO still takes effect immediately.
+the tab, drink and throw the empty can. Steering and mouse look stay live.
+In first person, the hands follow your gaze until the throw. The empty can
+goes out on your seat's side, even when you look the other way. The view
+never recenters. Chase view stays outside throughout. The can inherits
+vehicle motion and stays in the world for four seconds.
 
-Both driver views use the left window.
-Press **C** to choose a seat. Each occupant throws through the window on
-their side. The discarded can
-inherits vehicle motion and stays in the world for four seconds.
+Drinking cancels a held gesture. The weapon returns when the 15-second
+bonus starts. TURBO still takes effect immediately.
 
 TURBO boosts forward acceleration by 50% and the speed limit by 25% for
 8 seconds. When it ends, the car coasts naturally. GIGA STONK doubles

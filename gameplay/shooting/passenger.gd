@@ -1,6 +1,7 @@
 extends Camera3D
 
-const DrivingHands := preload("res://gameplay/hands/driving_hands.gd")
+const SeatHands := preload("res://gameplay/hands/seat_hands.gd")
+const Gesture := preload("res://gameplay/hands/hand_gesture.gd")
 const Target := preload("res://gameplay/shooting/target.gd")
 const Spec := preload("res://gameplay/shooting/weapon_spec.gd")
 const State := preload("res://gameplay/shooting/weapon_state.gd")
@@ -19,7 +20,11 @@ var armed: bool:
     get: return active and seat != Mount.Seat.DRIVER
 var car: RigidBody3D
 var chase: Camera3D
-var hands := DrivingHands.new()
+var hands := SeatHands.new()
+var gestures: Array[Gesture]
+var drinking := false
+var weapon_ready: bool:
+    get: return armed and not drinking and not hands.current
 var emitter := Emitter.new()
 var slots: Array[State] = []
 var _views: Array[View] = []
@@ -95,7 +100,7 @@ func equip(index: int) -> void:
     slot = index
     state = next
     weapon = _views[index]
-    weapon.visible = armed
+    weapon.visible = weapon_ready
     recoil = 0.0
     weapon.animate(0.0, aiming, reload_left / state.spec.reload_seconds)
 
@@ -106,24 +111,26 @@ func cancel_fire_and_aim() -> void:
     aiming = false
 
 
-func set_drinking(enabled: bool) -> void:
-    cancel_fire_and_aim()
-    vehicles.set_interior(active or enabled)
-    set_process_unhandled_input(not enabled)
-    hands.update_driver(null, false, 0.0)
-    overlay.visible = armed and not enabled
+func _sync_weapon() -> void:
+    overlay.visible = weapon_ready
     if weapon:
-        weapon.visible = armed and not enabled
-    if not enabled:
-        if active:
-            # Match the forward-facing final pose even if the player was looking sideways.
-            yaw = 0.0
-            pitch = 0.0
-            recoil = 0.0
-            _follow_car()
-            make_current()
-        else:
-            chase.make_current()
+        weapon.visible = weapon_ready
+
+
+func set_drinking(enabled: bool) -> void:
+    drinking = enabled
+    cancel_fire_and_aim()
+    hands.reset()
+    _sync_weapon()
+
+
+func _begin_gesture(key: Key) -> bool:
+    for definition in gestures:
+        if definition and definition.physical_key == key and hands.begin(definition):
+            cancel_fire_and_aim()
+            _sync_weapon()
+            return true
+    return false
 
 
 func _change_view(inside: bool, target: int) -> void:
@@ -134,14 +141,13 @@ func _change_view(inside: bool, target: int) -> void:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     if target == Mount.Seat.DRIVER:
         driver_inside = inside
-    hands.update_driver(null, false, 0.0)
+    hands.reset()
     active = inside
     vehicles.set_interior(inside)
     cancel_fire_and_aim()
     recoil = 0.0
     weapon.stop()
-    weapon.visible = armed
-    overlay.visible = armed
+    _sync_weapon()
     if inside:
         yaw = -seat_side * 1.1 if seat >= Mount.Seat.REAR_LEFT else 0.0
         pitch = 0.0
@@ -162,13 +168,21 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-    if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active and is_processing_unhandled_input():
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active and not drinking:
         _change_view(false, Mount.Seat.DRIVER)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo:
+    if active and event is InputEventMouseMotion:
+        yaw = wrapf(yaw - event.screen_relative.x * sensitivity, -PI, PI)
+        pitch = clampf(pitch - event.screen_relative.y * sensitivity, -1.32, 1.32)
+    elif drinking:
+        return
+    elif event is InputEventKey and not event.echo:
         var key: Key = event.physical_keycode
+        if not event.pressed:
+            hands.release(key)
+            return
         if key == KEY_F:
             if armed:
                 _change_view(driver_inside, Mount.Seat.DRIVER)
@@ -179,16 +193,16 @@ func _unhandled_input(event: InputEvent) -> void:
         elif key == KEY_C:
             var target := (seat + 1) % Mount.Seat.size() if active else Mount.Seat.DRIVER
             _change_view(true, target)
-        elif armed and key == KEY_R:
+        elif active and _begin_gesture(key):
+            get_viewport().set_input_as_handled()
+            return
+        elif weapon_ready and key == KEY_R:
             state.reload()
-        elif armed and key >= KEY_1 and key <= KEY_9:
+        elif weapon_ready and key >= KEY_1 and key <= KEY_9:
             equip(key - KEY_1)
         else:
             return
-    elif active and event is InputEventMouseMotion:
-        yaw = wrapf(yaw - event.screen_relative.x * sensitivity, -PI, PI)
-        pitch = clampf(pitch - event.screen_relative.y * sensitivity, -1.32, 1.32)
-    elif armed and event is InputEventMouseButton:
+    elif weapon_ready and event is InputEventMouseButton:
         match event.button_index:
             MOUSE_BUTTON_LEFT:
                 state.set_trigger(event.pressed)
@@ -221,6 +235,8 @@ func _physics_process(delta: float) -> void:
         var spec := item.spec
         var kick := deg_to_rad(spec.recoil_degrees)
         recoil = move_toward(recoil, 0.0, delta * kick / spec.recovery_seconds)
+        if not weapon_ready:
+            continue
         for i in shots:
             _follow_car()
             emitter.shoot(spec, global_transform, weapon.flash.global_position, car.get_rid(), aiming)
@@ -229,15 +245,19 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-    if active:
-        _follow_car()
-        if not armed:
-            if is_processing_unhandled_input():
-                hands.update_driver(vehicles.rig.steering_wheel, Input.is_physical_key_pressed(KEY_G), delta)
-            return
+    if not active:
+        return
+    _follow_car()
+    if not drinking:
+        var was_gesturing := hands.current != null
+        hands.update_pose(null if armed else vehicles.rig.steering_wheel, delta)
+        if was_gesturing and not hands.current:
+            _sync_weapon()
+    if armed:
         fov = move_toward(fov, state.spec.aim_fov if aiming else 76.0, delta * 190)
         weapon.animate(delta, aiming, reload_left / state.spec.reload_seconds)
-        overlay.queue_redraw()
+        if weapon_ready:
+            overlay.queue_redraw()
 
 
 func award_points(points: int) -> void:
