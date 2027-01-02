@@ -36,6 +36,8 @@ func run() -> void:
     car = current_scene.get_node("Car")
     await wait_ticks(60)
     check(absf(car.position.y - 0.706) < 0.02, "gravity and suspension settle")
+    key(KEY_B, true)
+    key(KEY_B, false)
     var rig = car.get_node("Vehicles").rig
     var body := rig.get_node("Exterior/Body/Coachwork") as MeshInstance3D
     var wheels: Array = rig.wheels
@@ -54,7 +56,7 @@ func run() -> void:
     check(absf(car.rotation.x) > 0.005, "pitch under power")
     await wait_ticks(180)
     var fast: float = car.speed_kmh()
-    check(fast > 80 and current_scene.get_node("HUD/Panel/Title").text != "0 km/h", "speed display")
+    check(fast > 80 and not current_scene.get_node("HUD/Panel/Title").text.begins_with("0 km/h"), "speed display")
     var camera := root.get_camera_3d()
     check(camera.global_position.distance_to(car.global_position) < 10 and camera.is_position_in_frustum(car.global_position), "chase camera follows car")
     key(KEY_D, true)

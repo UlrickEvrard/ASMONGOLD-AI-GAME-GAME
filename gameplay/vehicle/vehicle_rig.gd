@@ -1,8 +1,11 @@
 extends "res://gameplay/vehicle/visuals/wheels.gd"
 
+const Gauges := preload("res://gameplay/vehicle/automatic_gauges.gd")
 const SLOTS := ["Driver", "Passenger", "RearLeft", "RearRight"]
 @export var display_name := "Coupe"
 @export var hull_size := Vector3(1.95, 1.12, 4.4)
+@export_range(-35, 0, 0.1) var driver_pitch_degrees := 0.0
+var gauges := Gauges.new()
 var seats: Array[Node3D] = []
 var views: Array[Node3D] = []
 
@@ -20,3 +23,9 @@ func bind(vehicle: Car) -> bool:
 
 func set_interior(_enabled: bool) -> void:
     pass
+
+
+func _physics_process(delta: float) -> void:
+    super(delta)
+    var forward_kmh := car.linear_velocity.dot(-car.global_basis.z) * 3.6
+    gauges.advance(delta, forward_kmh, car.pedal)

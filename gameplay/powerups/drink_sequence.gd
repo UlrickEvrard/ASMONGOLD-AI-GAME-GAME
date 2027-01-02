@@ -15,6 +15,7 @@ var grip := Node3D.new()
 var model: Node3D
 var car: RigidBody3D
 var side: float
+var rest_pitch := 0.0
 var sip_point: Vector3
 var elapsed := 0.0
 var released := false
@@ -80,7 +81,9 @@ func _pose(t: float) -> void:
     var recenter := smoothstep(RETURN_START, RETURN_START + RETURN_DURATION, t)
     camera.rotation.y = -side * 1.13 * smoothstep(2.21, 2.62, t) * (1.0 - recenter)
     camera.rotation.x = 0.10 * sip - 0.17 * smoothstep(2.7, END, t) * (1.0 - recenter)
-    camera.fov = lerpf(68.0, 76.0, recenter)
+    camera.rotation.x += rest_pitch * (1.0 - raise_can + recenter)
+    var framing := 75.8 if rest_pitch != 0.0 else 76.0
+    camera.fov = lerpf(68.0, framing, maxf(1.0 - raise_can, recenter))
 
 
 func _throw_can() -> void:

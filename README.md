@@ -23,13 +23,14 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | H | H | Hold the horn |
 | E | E | Open or close the energy drink selector |
 | V | V | Change vehicle when stopped in a clear area |
+| B | B | Toggle driver cockpit and chase view |
 | C | C | Cycle cockpit seats (driver, front right, rear left, rear right) |
-| F | F | Jump from chase to front right, or return to chase from any seat |
-| Mouse | Mouse | Look around in passenger view |
+| F | F | Jump to front right or return to the last driver view |
+| Mouse | Mouse | Look around inside the car |
 | Left click | Left click | Fire, hold for automatic fire |
 | 1–5 / Wheel | 1–5 / Wheel | Select a weapon in passenger view |
 | Right click | Right click | Hold to zoom |
-| R | R | Reload in passenger view, reset the vehicle in chase view |
+| R | R | Reload in passenger view, reset the vehicle and view as driver |
 | Esc | Esc | Return to the menu |
 
 ### Shooting range
@@ -88,7 +89,13 @@ to `gameplay/shooting/`.
 
 ### Vehicles and seats
 
-The 72 starts in chase view. Press **C** once to drive from the cockpit.
+The 72 starts in the driver cockpit. Press **B** for the chase camera.
+The tachometer and HUD simulate a three-speed automatic with an 800 RPM idle.
+Light throttle shifts earlier. At full throttle the upshifts are at 76 and
+152 km/h. The HUD shows D1, D2, D3 or R. The console selector follows D and R.
+These instruments read the signed forward speed and smoothed pedal input
+without changing acceleration, braking or steering.
+
 Passengers can shoot. In Solo Test, driving stays available from all four
 seats. The original coupe is available for testing swaps and hides its
 opaque shell in first person. Switching keeps the same physics body,
@@ -136,7 +143,7 @@ the tab, drink and throw the empty can in first person. You can keep
 driving during the sequence. Your camera and weapon return before the
 15-second bonus starts. TURBO still takes effect immediately.
 
-In Solo Test the chase view represents the driver (left window).
+Both driver views use the left window.
 Press **C** to choose a seat. Each occupant throws through the window on
 their side. The discarded can
 inherits vehicle motion and stays in the world for four seconds.
@@ -171,6 +178,7 @@ godot --headless --import
 godot --headless --quit-after 5
 godot --headless --script res://tests/main_menu_test.gd
 godot --headless --fixed-fps 60 --script res://tests/vehicles_test.gd
+godot --headless --fixed-fps 60 --script res://tests/cockpit_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd

@@ -30,6 +30,9 @@ var reload_left: float:
     get: return state.reload_left
 var overlay := Control.new()
 var active := false
+var driver_inside := true
+var rest_pitch: float:
+    get: return deg_to_rad(vehicles.rig.driver_pitch_degrees) if active and not armed else 0.0
 var aiming := false
 var yaw := 0.0
 var pitch := 0.0
@@ -48,7 +51,7 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: A
     vehicles = car.get_node("Vehicles")
     vehicles.take_seat(LOCAL_PLAYER, Mount.Seat.DRIVER)
     set_cull_mask_value(2, false)
-    get_parent().add_child(emitter)
+    car.get_parent().add_child(emitter)
     for spec in loadout:
         if spec:
             slots.append(State.create(spec))
@@ -59,10 +62,11 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: A
     overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
     overlay.draw.connect(_draw_hud)
     overlay.hide()
+    _change_view(true, Mount.Seat.DRIVER)
     for point in [Vector3(0.401, 1.153, -22), Vector3(-7, 2, -30), Vector3(9, 2.8, -39),
             Vector3(19, 1.65, -5), Vector3(-18, 2, 4), Vector3(4, 2, 27)]:
         var target := Target.new()
-        get_parent().add_child(target)
+        car.get_parent().add_child(target)
         target.position = point
         target.rotation.y = atan2(-point.x, -point.z)
 
@@ -118,16 +122,14 @@ func set_drinking(enabled: bool) -> void:
             chase.make_current()
 
 
-func set_active(enabled: bool) -> void:
-    _change_view(enabled, Mount.Seat.FRONT_RIGHT if enabled else Mount.Seat.DRIVER)
-
-
 func _change_view(inside: bool, target: int) -> void:
     if not weapon or not vehicles.take_seat(LOCAL_PLAYER, target):
         return
     if inside and not active:
         previous_mouse_mode = Input.mouse_mode
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    if target == Mount.Seat.DRIVER:
+        driver_inside = inside
     active = inside
     vehicles.set_interior(inside)
     cancel_fire_and_aim()
@@ -137,7 +139,9 @@ func _change_view(inside: bool, target: int) -> void:
     overlay.visible = armed
     if inside:
         yaw = -seat_side * 1.1 if seat >= Mount.Seat.REAR_LEFT else 0.0
-        pitch = -0.15 if seat == Mount.Seat.DRIVER else 0.0
+        pitch = 0.0
+        fov = 76.0 if armed else 75.8
+        near = 0.025 if armed else 0.012
         _follow_car()
         make_current()
     else:
@@ -154,14 +158,19 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active and is_processing_unhandled_input():
-        set_active(false)
+        _change_view(false, Mount.Seat.DRIVER)
 
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         var key: Key = event.physical_keycode
         if key == KEY_F:
-            set_active(not active)
+            if armed:
+                _change_view(driver_inside, Mount.Seat.DRIVER)
+            else:
+                _change_view(true, Mount.Seat.FRONT_RIGHT)
+        elif key == KEY_B:
+            _change_view(not active, Mount.Seat.DRIVER)
         elif key == KEY_C:
             var target := (seat + 1) % Mount.Seat.size() if active else Mount.Seat.DRIVER
             _change_view(true, target)
@@ -192,9 +201,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _follow_car() -> void:
-    var vertical := minf(1.48, pitch + recoil)
-    var axes := car.global_basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, vertical)
-    global_transform = Transform3D(axes, vehicles.rig.views[seat].global_position)
+    var vertical := clampf(rest_pitch + pitch + recoil, -1.48, 1.48)
+    var axes := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, vertical)
+    transform = Transform3D(axes, car.to_local(vehicles.rig.views[seat].global_position))
 
 
 func _physics_process(delta: float) -> void:
@@ -217,6 +226,8 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
     if active:
         _follow_car()
+        if not armed:
+            return
         fov = move_toward(fov, state.spec.aim_fov if aiming else 76.0, delta * 190)
         weapon.animate(delta, aiming, reload_left / state.spec.reload_seconds)
         overlay.queue_redraw()

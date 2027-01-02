@@ -109,7 +109,7 @@ func drink_giga(side: int) -> void:
     check(empty is RigidBody3D and empty.get_parent() == current_scene, "can enters world physics")
     check(car.to_local(empty.global_position).x * side > 1.0, "can clears the correct window")
     var relative: Vector3 = empty.linear_velocity - car.linear_velocity
-    if not gun.active:
+    if not gun.armed:
         check(car.speed_kmh() > 25 and absf(relative.dot(car.global_basis.z)) < 3,
                 "driver keeps accelerating and thrown can inherits vehicle speed")
     check(relative.dot(car.global_basis.x) * side > 3.0 and empty.angular_velocity.length() > 1,
@@ -123,12 +123,13 @@ func drink_giga(side: int) -> void:
     check(angle > 0.25 and angle < 0.85, "look eases back through an intermediate angle")
     for tick in 11:
         await physics_frame
-    check(camera.rotation.length() < 0.01, "look settles forward before camera handoff")
+    check(camera.rotation.distance_to(Vector3.RIGHT * gun.rest_pitch) < 0.01, "look settles forward before camera handoff")
     for tick in 5:
         await physics_frame
     if gun.active:
-        check(gun.global_basis.z.dot(car.global_basis.z) > 0.999, "passenger stays facing forward")
-    check(root.get_camera_3d() == previous and gun.rounds == ammo and gun.weapon.visible == gun.active,
+        var forward: Vector3 = car.global_basis * Basis(Vector3.RIGHT, gun.rest_pitch).z
+        check(gun.global_basis.z.dot(forward) > 0.999, "camera holds the forward seat angle")
+    check(root.get_camera_3d() == previous and gun.rounds == ammo and gun.weapon.visible == gun.armed,
             "original view and weapon restored")
     check(not bar.drinking and bar.effects.remaining(GIGA.id) > 14.8, "full bonus starts after drinking")
 

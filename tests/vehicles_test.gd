@@ -55,6 +55,7 @@ func run() -> void:
     check(not mount.take_seat(1, 2) and mount.seat_of(1) == 0, "failed move preserves seat")
     for player in range(2, 5):
         mount.leave(player)
+    tap(KEY_B)
     for slot in 4:
         tap(KEY_C)
         check(gun.active and gun.seat == slot and gun.armed == (slot != 0)
@@ -87,7 +88,7 @@ func run() -> void:
     await physics_frame
     check(mount.index == 0 and mount.interior and car.get_node("Hull").shape.size.z > 5.3,
             "restore 72 in cockpit")
-    tap(KEY_F)
+    tap(KEY_B)
     check(not gun.active and gun.seat == 0 and not mount.interior, "return to driver chase")
     car.linear_velocity = Vector3.FORWARD * 10
     check(not mount.switch_to(1) and not mount.switch_to(-1), "reject moving and invalid swaps")

@@ -19,7 +19,7 @@ var switch_warning := 0.0
 func _ready() -> void:
     %BackToMenu.pressed.connect(_return_to_menu)
     _build_pad()
-    add_child(passenger)
+    car.add_child(passenger)
     $Drinks.selector_opened.connect(passenger.cancel_fire_and_aim)
     $Drinks.drink_started.connect(_start_drink)
     passenger.setup(car, $Camera3D, $HUD, loadout)
@@ -29,6 +29,7 @@ func _ready() -> void:
 func _start_drink(scene: PackedScene) -> void:
     var sequence := DrinkSequence.new()
     passenger.set_drinking(true)
+    sequence.rest_pitch = passenger.rest_pitch
     sequence.finished.connect(_finish_drink, CONNECT_ONE_SHOT)
     sequence.start(car, passenger.seat_side, vehicles.rig.views[passenger.seat].global_position, scene)
 
@@ -58,13 +59,16 @@ func _physics_process(delta: float) -> void:
     var drive := int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S))
     var turn := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
     car.set_controls(drive, turn, Input.is_physical_key_pressed(KEY_SPACE), Input.is_physical_key_pressed(KEY_H))
-    $HUD/Panel/Title.text = "%d km/h" % roundi(car.speed_kmh())
+    var gauges = vehicles.rig.gauges
+    var gear := "R" if gauges.gear < 0 else "D%d" % gauges.gear
+    $HUD/Panel/Title.text = "%d km/h   %s   %d RPM" % [
+            roundi(car.speed_kmh()), gear, roundi(gauges.rpm / 10.0) * 10]
     if $Drinks.drinking:
         $HUD/Panel/Status.text = "Drinking   /   Steering available"
     elif passenger.active and not passenger.armed:
-        $HUD/Panel/Status.text = "F  Chase camera   /   H  Horn"
+        $HUD/Panel/Status.text = "B  Chase   /   F  Shoot   /   R  Reset"
     else:
-        $HUD/Panel/Status.text = "LMB  Fire   /   RMB  Aim" if passenger.active else "F  Shoot   /   R  Reset   /   H  Horn"
+        $HUD/Panel/Status.text = "LMB  Fire   /   RMB  Aim" if passenger.active else "B  Cockpit   /   F  Shoot   /   R  Reset"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -76,7 +80,9 @@ func _unhandled_input(event: InputEvent) -> void:
             return
         if event.physical_keycode == KEY_V:
             switch_requested = true
-        elif not passenger.active and event.physical_keycode == KEY_R:
+        elif not passenger.armed and event.physical_keycode == KEY_R:
+            passenger.yaw = 0.0
+            passenger.pitch = 0.0
             car.request_reset()
 
 

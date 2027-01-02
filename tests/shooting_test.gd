@@ -75,6 +75,7 @@ func run() -> void:
     await ticks(60)
     var gun = current_scene.passenger
     var car = current_scene.car
+    tap(KEY_B)
     var chase := root.get_camera_3d()
     var original_mouse := Input.mouse_mode
     click()

@@ -61,6 +61,8 @@ var _held_seconds := 0.0
 var _slide_blend := 0.0
 var drift := 0.0
 var steering_angle := 0.0
+var pedal: float:
+    get: return _pedal
 var _pedal := 0.0
 var _steering := 0.0
 var _drive := 0.0
