@@ -58,7 +58,7 @@ func _input(event: InputEvent) -> void:
             choosing = not choosing
             if choosing:
                 selector_opened.emit()
-        elif choosing and (event.physical_keycode == KEY_F or KEY_1 <= event.physical_keycode and event.physical_keycode <= KEY_9):
+        elif choosing and (event.physical_keycode in [KEY_F, KEY_C, KEY_V] or KEY_1 <= event.physical_keycode and event.physical_keycode <= KEY_9):
             choosing = false
             _refresh()
             return

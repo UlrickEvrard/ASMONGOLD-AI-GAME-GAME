@@ -22,7 +22,9 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | Space | Space | Steer and slide with minimal braking for 2 s. Keep holding to ramp up braking over the next 1.5 s. Use S for immediate braking. |
 | H | H | Hold the horn |
 | E | E | Open or close the energy drink selector |
-| F | F | Switch between chase and first-person passenger view |
+| V | V | Change vehicle when stopped in a clear area |
+| C | C | Cycle cockpit seats (driver, front right, rear left, rear right) |
+| F | F | Jump from chase to front right, or return to chase from any seat |
 | Mouse | Mouse | Look around in passenger view |
 | Left click | Left click | Fire, hold for automatic fire |
 | 1–5 / Wheel | 1–5 / Wheel | Select a weapon in passenger view |
@@ -33,8 +35,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 ### Shooting range
 
 Press **F** at spawn to face the nearest bullseye. You can still drive with
-the keyboard. The passenger camera hides the temporary shell until the
-cockpit is ready. Use the physical number row or scroll the wheel to switch.
+the keyboard. Use the physical number row or scroll the wheel to switch.
 The HUD shows the current weapon, trigger mode and ammunition.
 
 | Slot | Test profile | Behaviour |
@@ -85,6 +86,29 @@ to `gameplay/shooting/`.
   `receive_hit(damage, point, direction) -> int` and return awarded points,
   or zero for no score. The range targets have one health point by default.
 
+### Vehicles and seats
+
+The 72 starts in chase view. Press **C** once to drive from the cockpit.
+Passengers can shoot. In Solo Test, driving stays available from all four
+seats. The original coupe is available for testing swaps and hides its
+opaque shell in first person. Switching keeps the same physics body,
+seat assignments, weapons, score and active effects.
+
+To add a vehicle, append a PackedScene to **Car > Vehicles > Catalog** in
+`gameplay/vehicle/car.tscn`. The first entry is the default.
+
+- Use a Node3D with `vehicle_rig.gd` or a subclass. Set display name,
+  hull size and wheel radius in metres. Face -Z with the origin on the
+  ground between the axles. Use the existing chassis wheelbase (2.9 m).
+- Add four wheel meshes named `Wheel_FL`, `Wheel_FR`, `Wheel_RL` and
+  `Wheel_RR`. Center each on its own unrotated parent hub in model space.
+- Supply a `Seat_` and a `View_` marker for each suffix in
+  `Driver`, `Passenger`, `RearLeft`, `RearRight`. The first anchors a
+  character and the second positions the camera and drink sequence.
+- Each vehicle tracks positive player IDs locally via `take_seat`,
+  `seat_of` and `leave`. Occupied seats reject other players. Network
+  synchronization is pending.
+
 ### Driving
 
 For donuts, hold throttle, full left or right steering and Space together.
@@ -113,8 +137,8 @@ driving during the sequence. Your camera and weapon return before the
 15-second bonus starts. TURBO still takes effect immediately.
 
 In Solo Test the chase view represents the driver (left window).
-Passenger view defaults to the right seat. Set **Passenger Side** on
-**SoloRoom** to **Left** to test a left-side passenger. The discarded can
+Press **C** to choose a seat. Each occupant throws through the window on
+their side. The discarded can
 inherits vehicle motion and stays in the world for four seconds.
 
 TURBO boosts forward acceleration by 50% and the speed limit by 25% for
@@ -146,6 +170,7 @@ Run these commands from the repository root with Godot on your PATH.
 godot --headless --import
 godot --headless --quit-after 5
 godot --headless --script res://tests/main_menu_test.gd
+godot --headless --fixed-fps 60 --script res://tests/vehicles_test.gd
 godot --headless --fixed-fps 60 --script res://tests/driving_test.gd
 godot --headless --fixed-fps 60 --script res://tests/handbrake_test.gd
 godot --headless --fixed-fps 60 --script res://tests/steering_test.gd

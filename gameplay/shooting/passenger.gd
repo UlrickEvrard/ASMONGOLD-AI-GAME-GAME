@@ -7,7 +7,15 @@ const View := preload("res://gameplay/shooting/weapon_view.gd")
 const Emitter := preload("res://gameplay/shooting/shot_emitter.gd")
 
 @export var sensitivity := 0.0025
-var seat_side := 1.0
+const Mount := preload("res://gameplay/vehicle/vehicle_mount.gd")
+const LOCAL_PLAYER := 1
+var vehicles: Mount
+var seat: int:
+    get: return vehicles.seat_of(LOCAL_PLAYER)
+var seat_side: float:
+    get: return -1.0 if seat in [Mount.Seat.DRIVER, Mount.Seat.REAR_LEFT] else 1.0
+var armed: bool:
+    get: return active and seat != Mount.Seat.DRIVER
 var car: RigidBody3D
 var chase: Camera3D
 var emitter := Emitter.new()
@@ -37,9 +45,8 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: A
     chase = outside
     near = 0.025
     far = 1400
-    # The placeholder coupe has an opaque shell and no cockpit.
-    for part in car.find_children("*", "MeshInstance3D"):
-        part.layers = 2
+    vehicles = car.get_node("Vehicles")
+    vehicles.take_seat(LOCAL_PLAYER, Mount.Seat.DRIVER)
     set_cull_mask_value(2, false)
     get_parent().add_child(emitter)
     for spec in loadout:
@@ -52,7 +59,7 @@ func setup(vehicle: RigidBody3D, outside: Camera3D, hud: CanvasLayer, loadout: A
     overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
     overlay.draw.connect(_draw_hud)
     overlay.hide()
-    for point in [Vector3(0.43, 1.35, -22), Vector3(-7, 2, -30), Vector3(9, 2.8, -39),
+    for point in [Vector3(0.401, 1.153, -22), Vector3(-7, 2, -30), Vector3(9, 2.8, -39),
             Vector3(19, 1.65, -5), Vector3(-18, 2, 4), Vector3(4, 2, 27)]:
         var target := Target.new()
         get_parent().add_child(target)
@@ -81,7 +88,7 @@ func equip(index: int) -> void:
     slot = index
     state = next
     weapon = _views[index]
-    weapon.visible = active
+    weapon.visible = armed
     recoil = 0.0
     weapon.animate(0.0, aiming, reload_left / state.spec.reload_seconds)
 
@@ -94,10 +101,11 @@ func cancel_fire_and_aim() -> void:
 
 func set_drinking(enabled: bool) -> void:
     cancel_fire_and_aim()
+    vehicles.set_interior(active or enabled)
     set_process_unhandled_input(not enabled)
-    overlay.visible = active and not enabled
+    overlay.visible = armed and not enabled
     if weapon:
-        weapon.visible = active and not enabled
+        weapon.visible = armed and not enabled
     if not enabled:
         if active:
             # Match the forward-facing final pose even if the player was looking sideways.
@@ -111,23 +119,29 @@ func set_drinking(enabled: bool) -> void:
 
 
 func set_active(enabled: bool) -> void:
-    if active == enabled or not weapon:
+    _change_view(enabled, Mount.Seat.FRONT_RIGHT if enabled else Mount.Seat.DRIVER)
+
+
+func _change_view(inside: bool, target: int) -> void:
+    if not weapon or not vehicles.take_seat(LOCAL_PLAYER, target):
         return
-    active = enabled
-    cancel_fire_and_aim()
-    recoil = 0.0
-    weapon.visible = enabled
-    overlay.visible = enabled
-    if enabled:
+    if inside and not active:
         previous_mouse_mode = Input.mouse_mode
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-        yaw = 0
-        pitch = 0
+    active = inside
+    vehicles.set_interior(inside)
+    cancel_fire_and_aim()
+    recoil = 0.0
+    weapon.stop()
+    weapon.visible = armed
+    overlay.visible = armed
+    if inside:
+        yaw = -seat_side * 1.1 if seat >= Mount.Seat.REAR_LEFT else 0.0
+        pitch = -0.15 if seat == Mount.Seat.DRIVER else 0.0
         _follow_car()
         make_current()
     else:
         Input.mouse_mode = previous_mouse_mode
-        weapon.stop()
         chase.make_current()
 
 
@@ -139,7 +153,7 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-    if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active and is_processing_unhandled_input():
         set_active(false)
 
 
@@ -148,16 +162,19 @@ func _unhandled_input(event: InputEvent) -> void:
         var key: Key = event.physical_keycode
         if key == KEY_F:
             set_active(not active)
-        elif active and key == KEY_R:
+        elif key == KEY_C:
+            var target := (seat + 1) % Mount.Seat.size() if active else Mount.Seat.DRIVER
+            _change_view(true, target)
+        elif armed and key == KEY_R:
             state.reload()
-        elif active and key >= KEY_1 and key <= KEY_9:
+        elif armed and key >= KEY_1 and key <= KEY_9:
             equip(key - KEY_1)
         else:
             return
     elif active and event is InputEventMouseMotion:
         yaw = wrapf(yaw - event.screen_relative.x * sensitivity, -PI, PI)
         pitch = clampf(pitch - event.screen_relative.y * sensitivity, -1.32, 1.32)
-    elif active and event is InputEventMouseButton:
+    elif armed and event is InputEventMouseButton:
         match event.button_index:
             MOUSE_BUTTON_LEFT:
                 state.set_trigger(event.pressed)
@@ -177,7 +194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _follow_car() -> void:
     var vertical := minf(1.48, pitch + recoil)
     var axes := car.global_basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, vertical)
-    global_transform = Transform3D(axes, car.to_global(Vector3(0.43 * seat_side, 0.644, 0.08)))
+    global_transform = Transform3D(axes, vehicles.rig.views[seat].global_position)
 
 
 func _physics_process(delta: float) -> void:
@@ -185,7 +202,7 @@ func _physics_process(delta: float) -> void:
     # Holstered weapons keep reloading, but switching cancels their trigger.
     for item in slots:
         var shots := item.advance(delta)
-        if item != state or not active:
+        if item != state or not armed:
             continue
         var spec := item.spec
         var kick := deg_to_rad(spec.recoil_degrees)

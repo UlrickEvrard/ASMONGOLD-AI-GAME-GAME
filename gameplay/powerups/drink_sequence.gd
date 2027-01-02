@@ -23,11 +23,11 @@ var _tab: Node3D
 var _player: AnimationPlayer
 
 
-func start(vehicle: RigidBody3D, seat_side: float, scene: PackedScene) -> void:
+func start(vehicle: RigidBody3D, seat_side: float, eye: Vector3, scene: PackedScene) -> void:
     car = vehicle
     side = seat_side
     car.add_child(self)
-    position = Vector3(0.43 * side, 0.644, 0.08)
+    global_position = eye
     add_child(camera)
     camera.near = 0.015
     camera.fov = 68

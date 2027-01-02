@@ -1,0 +1,22 @@
+extends "res://gameplay/vehicle/visuals/wheels.gd"
+
+const SLOTS := ["Driver", "Passenger", "RearLeft", "RearRight"]
+@export var display_name := "Coupe"
+@export var hull_size := Vector3(1.95, 1.12, 4.4)
+var seats: Array[Node3D] = []
+var views: Array[Node3D] = []
+
+
+func bind(vehicle: Car) -> bool:
+    for slot in SLOTS:
+        var seat := find_child("Seat_" + slot, true, false) as Node3D
+        var view := find_child("View_" + slot, true, false) as Node3D
+        if not seat or not view:
+            return false
+        seats.append(seat)
+        views.append(view)
+    return hull_size[hull_size.min_axis_index()] > 0.0 and bind_wheels(vehicle)
+
+
+func set_interior(_enabled: bool) -> void:
+    pass

@@ -1,0 +1,68 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://gameplay/vehicle/visuals/body.tres" id="3_body"]
+[ext_resource type="ArrayMesh" path="res://gameplay/vehicle/visuals/wheel.tres" id="4_wheel"]
+[ext_resource type="Script" path="res://gameplay/vehicle/vehicle_rig.gd" id="5_rig"]
+
+[node name="Coupe" type="Node3D"]
+script = ExtResource("5_rig")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+layers = 2
+mesh = ExtResource("3_body")
+
+[node name="Hub_FL" type="Node3D" parent="."]
+position = Vector3(-0.83, 0.37, -1.45)
+
+[node name="Wheel_FL" type="MeshInstance3D" parent="Hub_FL"]
+layers = 2
+rotation = Vector3(0, 3.14159265, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="Seat_Driver" type="Marker3D" parent="."]
+position = Vector3(-0.401, 0.52, 0.208)
+
+[node name="View_Driver" type="Marker3D" parent="."]
+position = Vector3(-0.401, 1.153, 0.208)
+
+[node name="Hub_FR" type="Node3D" parent="."]
+position = Vector3(0.83, 0.37, -1.45)
+
+[node name="Wheel_FR" type="MeshInstance3D" parent="Hub_FR"]
+layers = 2
+rotation = Vector3(0, 0, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="Seat_Passenger" type="Marker3D" parent="."]
+position = Vector3(0.401, 0.52, 0.208)
+
+[node name="View_Passenger" type="Marker3D" parent="."]
+position = Vector3(0.401, 1.153, 0.208)
+
+[node name="Hub_RL" type="Node3D" parent="."]
+position = Vector3(-0.83, 0.37, 1.45)
+
+[node name="Wheel_RL" type="MeshInstance3D" parent="Hub_RL"]
+layers = 2
+rotation = Vector3(0, 3.14159265, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="Seat_RearLeft" type="Marker3D" parent="."]
+position = Vector3(-0.401, 0.52, 0.91)
+
+[node name="View_RearLeft" type="Marker3D" parent="."]
+position = Vector3(-0.401, 1.153, 0.91)
+
+[node name="Hub_RR" type="Node3D" parent="."]
+position = Vector3(0.83, 0.37, 1.45)
+
+[node name="Wheel_RR" type="MeshInstance3D" parent="Hub_RR"]
+layers = 2
+rotation = Vector3(0, 0, 0)
+mesh = ExtResource("4_wheel")
+
+[node name="Seat_RearRight" type="Marker3D" parent="."]
+position = Vector3(0.401, 0.52, 0.91)
+
+[node name="View_RearRight" type="Marker3D" parent="."]
+position = Vector3(0.401, 1.153, 0.91)

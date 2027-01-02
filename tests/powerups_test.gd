@@ -226,9 +226,9 @@ func run() -> void:
     await scene_changed
     check(current_scene.get_node("Drinks").effects.reward(100) == 100, "new session has no stale effects")
     var gun = current_scene.passenger
-    gun.seat_side = -1.0
     bar = current_scene.get_node("Drinks")
     tap(KEY_F)
+    tap(KEY_C)
     tap(KEY_3)
     check(gun.active and gun.slot == 2 and not bar.choosing, "3 selects burst rifle")
     tap(KEY_2)

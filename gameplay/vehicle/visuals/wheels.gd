@@ -1,23 +1,36 @@
 extends Node3D
 
-const RADIUS := 0.37
+# Model coordinates use ground level as origin and -Z as forward.
 const Car := preload("res://gameplay/vehicle/car.gd")
+const RIDE_HEIGHT := 0.706
 
-@onready var car: Car = get_parent()
-@onready var wheels := [$FrontLeft, $FrontRight, $RearLeft, $RearRight]
+@export var wheel_radius := 0.37
+
+var car: Car
+var wheels: Array[MeshInstance3D] = []
+var facing: Array[Basis] = []
 var spin := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+
+
+func bind_wheels(vehicle: Car) -> bool:
+    car = vehicle
+    position.y = -RIDE_HEIGHT
+    for corner in ["FL", "FR", "RL", "RR"]:
+        var wheel := find_child("Wheel_" + corner, true, false) as MeshInstance3D
+        if not wheel or not wheel.get_parent() is Node3D:
+            return false
+        wheels.append(wheel)
+        facing.append(wheel.basis)
+    return wheel_radius > 0.0
 
 
 func _physics_process(delta: float) -> void:
     for i in wheels.size():
-        var wheel: MeshInstance3D = wheels[i]
-        var offset: Vector3 = Car.CONTACTS[i]
-        wheel.position = offset + Vector3.UP * (RADIUS - car.suspension_lengths[i])
-        var steer := Basis(Vector3.UP, -car.steering_angle if offset.z < 0 else 0.0)
-        # Each rim follows its own rolling direction, including inside a tight turn.
-        var radius := car.global_basis * (wheel.position - car.center_of_mass)
+        var wheel := wheels[i]
+        var hub := wheel.get_parent_node_3d()
+        hub.position.y = RIDE_HEIGHT + wheel_radius - car.suspension_lengths[i]
+        hub.rotation.y = -car.steering_angle if i < 2 else 0.0
+        var radius := hub.global_position - car.to_global(car.center_of_mass)
         var velocity := car.linear_velocity + car.angular_velocity.cross(radius)
-        var forward := car.global_basis * -steer.z
-        spin[i] = fposmod(spin[i] - velocity.dot(forward) * delta / RADIUS, TAU)
-        var facing := Basis(Vector3.UP, PI) if offset.x < 0 else Basis.IDENTITY
-        wheel.basis = steer * Basis(Vector3.RIGHT, spin[i]) * facing
+        spin[i] = fposmod(spin[i] - velocity.dot(-hub.global_basis.z) * delta / wheel_radius, TAU)
+        wheel.basis = Basis(Vector3.RIGHT, spin[i]) * facing[i]
