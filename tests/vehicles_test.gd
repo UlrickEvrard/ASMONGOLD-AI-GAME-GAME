@@ -24,6 +24,20 @@ func tap(code: Key) -> void:
     root.push_input(key)
 
 
+func check_colors(rig: Node3D) -> void:
+    var colored := true
+    var surfaces := 0
+    for part in rig.find_children("*", "MeshInstance3D", true, false):
+        for i in part.mesh.get_surface_count():
+            surfaces += 1
+            var material := part.get_active_material(i) as ShaderMaterial
+            var has_color: bool = (part.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0
+            if not has_color or not material or not material.shader:
+                colored = false
+                print("Missing explicit vertex colors on ", part.name, " surface ", i)
+    check(colored and surfaces > 0, "72 uses explicit vertex colors on all %d surfaces" % surfaces)
+
+
 func run() -> void:
     change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
     await scene_changed
@@ -32,6 +46,7 @@ func run() -> void:
     var mount = current_scene.vehicles
     var gun = current_scene.passenger
     var car = current_scene.car
+    check_colors(mount.rig)
     check(mount.rig.display_name == "72" and mount.rig.seats.size() == 4, "72 and four anchors")
     check(mount.seat_of(1) == 0 and not mount.take_seat(2, 0), "driver is reserved")
     for slot in range(1, 4):

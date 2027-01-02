@@ -6,10 +6,25 @@ var glass := ShaderMaterial.new()
 func _ready() -> void:
     var paint := ShaderMaterial.new()
     paint.shader = preload("res://gameplay/vehicle/models/72/Cel.gdshader")
-    $Exterior/Body/Coachwork.set_surface_override_material(0, paint)
+    # The GLB stores its palette in COLOR_0, with a white base material.
+    # Read those colors explicitly even when the importer drops the albedo flag.
+    var trim := ShaderMaterial.new()
+    trim.shader = paint.shader
+    trim.set_shader_parameter("shadow_strength", 0.0)
+    var ink := ShaderMaterial.new()
+    ink.shader = paint.shader
+    ink.set_shader_parameter("outline", true)
     glass.shader = preload("res://gameplay/vehicle/models/72/Glass.gdshader")
-    for pane in $Exterior/Glass.get_children():
-        pane.set_surface_override_material(0, glass)
+    var coachwork := $Exterior/Body/Coachwork
+    for part in find_children("*", "MeshInstance3D", true, false):
+        for i in part.mesh.get_surface_count():
+            var material := trim
+            if part.get_parent() == $Exterior/Glass:
+                material = glass
+            elif part == coachwork:
+                # The second surface is an inverted hull for the silhouette.
+                material = paint if i == 0 else ink
+            part.set_surface_override_material(i, material)
     for lamp in $Interior/Instruments.get_children():
         if lamp.name.begins_with("Lamp_"):
             lamp.hide()
