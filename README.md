@@ -22,7 +22,7 @@ messages. Solo Test opens an offline test scene without waiting for other player
 | Space | Space | Steer and slide with minimal braking for 2 s. Keep holding to ramp up braking over the next 1.5 s. Use S for immediate braking. |
 | H | H | Hold the horn |
 | E | E | Open or close the energy drink selector |
-| G | G | Hold for the middle-finger gesture in the 72 cockpit, release to regrip |
+| G | G | Hold for the middle-finger gesture in the 72 cockpit. Look toward either window to aim it. Release to regrip. |
 | V | V | Change vehicle when stopped in a clear area |
 | B | B | Toggle driver cockpit and chase view |
 | C | C | Cycle cockpit seats (driver, front right, rear left, rear right) |

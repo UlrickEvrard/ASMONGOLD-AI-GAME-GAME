@@ -78,6 +78,37 @@ func check_rig(hand: Hand) -> void:
     hand.pose(&"Wheel")
 
 
+func look_at_angle(camera, yaw: float, pitch: float) -> void:
+    var motion := InputEventMouseMotion.new()
+    motion.screen_relative = Vector2(camera.yaw - yaw, camera.pitch - pitch) / camera.sensitivity
+    root.push_input(motion)
+    await process_frame
+    await process_frame
+
+
+func check_moving_gesture(camera, wheel: Node3D) -> void:
+    var hands = camera.hands
+    var max_step := 0.0
+    var regripped := true
+    for side in [-1, 1]:
+        for steering in [-1.0, 0.0, 1.0]:
+            wheel.rotation.z = steering
+            hands.update_driver(wheel, false, 0.0)
+            var grip: Transform3D = hands.right.transform
+            for frame in 41:
+                var last: Quaternion = hands.right.basis.get_rotation_quaternion()
+                var t := frame / 40.0
+                camera.yaw = side * PI * 0.5 * t
+                camera.pitch = -camera.rest_pitch * t
+                camera._follow_car()
+                hands.update_driver(wheel, frame <= 20, 1.0 / 60.0)
+                max_step = maxf(max_step, last.angle_to(hands.right.basis.get_rotation_quaternion()))
+            regripped = regripped and grip.is_equal_approx(hands.right.transform)
+    check(max_step < deg_to_rad(30.0), "turning toward either window during the gesture never flips the wrist")
+    check(regripped, "release follows the current steering angle")
+    wheel.rotation.z = 0.0
+
+
 func run() -> void:
     change_scene_to_file("res://gameplay/solo_room/solo_room.tscn")
     await scene_changed
@@ -98,10 +129,29 @@ func run() -> void:
     for i in 22:
         await process_frame
     check(hands.gesture > 0.99 and tip(hands.right, "Middle").y > 0.17, "G raises the right hand")
+    var raised: Transform3D = camera.global_transform.affine_inverse() * hands.right.global_transform
+    check(raised.basis.z.dot(Vector3.FORWARD) > 0.99 and raised.basis.y.dot(Vector3.UP) > 0.99,
+            "back of hand faces the gaze with the finger upright")
+    var left_grip: Transform3D = hands.left.transform
+    for direction in [-1, 1]:
+        var yaw: float = direction * PI / 2.0
+        await look_at_angle(camera, yaw, -camera.rest_pitch)
+        var toward_window: Vector3 = current_scene.car.global_basis.x * -direction
+        check(hands.right.global_basis.z.dot(toward_window) > 0.99,
+                "gesture faces the side window %d" % direction)
+        var finger: Vector3 = hands.right.to_global(tip(hands.right, "Middle"))
+        check(camera.is_position_in_frustum(finger) and camera.is_position_in_frustum(hands.right.global_position),
+                "gesture stays in frame %d" % direction)
+        await look_at_angle(camera, yaw, 0.12)
+        var local_hand: Transform3D = camera.global_transform.affine_inverse() * hands.right.global_transform
+        check(local_hand.is_equal_approx(raised), "hand follows camera pitch and yaw %d" % direction)
+    check(hands.left.transform.is_equal_approx(left_grip), "looking around keeps the left hand on the wheel")
     key(KEY_G, false)
     for i in 22:
         await process_frame
     check(hands.right.transform.is_equal_approx(rest), "release regrips the rim")
+    check_moving_gesture(camera, wheel)
+    await look_at_angle(camera, 0.0, 0.0)
     tap(KEY_F)
     check(not hands.visible and camera.weapon.trigger_hand.is_visible_in_tree(), "switch to revolver")
     var gun = camera.weapon
