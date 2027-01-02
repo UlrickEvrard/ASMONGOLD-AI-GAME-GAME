@@ -33,13 +33,34 @@ func tap(code: Key) -> void:
     key(code, false)
 
 
+# Every directed edge must have exactly one reverse edge, including the wrist cap.
+func closed_surface(mesh: ArrayMesh) -> bool:
+    var data := mesh.surface_get_arrays(0)
+    var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+    var edges := {}
+    for i in range(0, indices.size(), 3):
+        for j in 3:
+            var edge := Vector2i(indices[i + j], indices[i + (j + 1) % 3])
+            if edge.x == edge.y or edges.has(edge):
+                return false
+            edges[edge] = true
+    for edge: Vector2i in edges:
+        if not edges.has(Vector2i(edge.y, edge.x)):
+            return false
+    return data[Mesh.ARRAY_VERTEX].size() - edges.size() / 2 + indices.size() / 3 == 2
+
+
 func check_rig(hand: Hand) -> void:
     var sk := hand.skeleton
     check(sk.get_bone_count() == 21 and sk.find_bone("Wrist") == 0, hand.name + " rig")
     var mesh := sk.get_child(0) as MeshInstance3D
     var material := mesh.material_override as ShaderMaterial
-    check(mesh.skin.get_bind_count() == 21 and material.shader and material.next_pass,
-            hand.name + " skinned mesh and ink pass")
+    check(mesh.skin.get_bind_count() == 21 and material.shader and not material.next_pass,
+            hand.name + " skinned mesh without outline")
+    check(mesh.mesh.get_surface_count() == 1 and closed_surface(mesh.mesh),
+            hand.name + " closed mesh from wrist to fingertips")
+    var colors: PackedColorArray = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    check(not colors.is_empty() and colors.count(colors[0]) == colors.size(), hand.name + " single tint")
     hand.pose(&"Fist")
     var closed := tip(hand, "Middle")
     hand.pose(&"MiddleFinger")
@@ -109,6 +130,9 @@ func run() -> void:
     tap(KEY_B)
     check(not hands.visible, "chase hides driving hands")
     tap(KEY_ESCAPE)
-    for i in 20:
+    # Let the real-time audio mixer finish retiring the test shot.
+    var deadline := Time.get_ticks_msec() + 200
+    while Time.get_ticks_msec() < deadline:
+        OS.delay_msec(8)
         await process_frame
     quit(1 if failures else 0)
